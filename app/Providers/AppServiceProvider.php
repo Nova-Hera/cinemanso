@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Support\ChristmasTheme;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 use Symfony\Component\Mailer\Transport\Dsn;
@@ -23,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // @christmas ... @endchristmas: enfeites de natal só na temporada
+        Blade::if('christmas', fn () => ChristmasTheme::active());
+
         // When mail.smtp.connect_host is set, connect to that address instead of
         // resolving "host" via DNS, while still presenting "host" for TLS SNI/EHLO.
         // Needed here because MAIL_HOST (cinemanso.newhera.net) is Cloudflare-proxied

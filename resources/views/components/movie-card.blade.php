@@ -34,6 +34,9 @@
                 (int)(8   + $t * (98  - 8)));
         }
     }
+
+    // no natal a faixa de neve ocupa o topo do card, então nota e status descem um pouco
+    $badgeTop = \App\Support\ChristmasTheme::active() ? '1.125rem' : '0.5rem';
 @endphp
 
 <a href="{{ route('movies.show', ['movie' => $id]) }}"
@@ -53,14 +56,16 @@
             </div>
         @endif
 
+        <x-christmas.snow-cap />
+
         @if ($ratingColor)
-            <span style="position:absolute; top:0.5rem; left:0.5rem; border-radius:9999px; padding:0.125rem 0.45rem; font-size:0.72rem; font-weight:700; background:{{ $ratingColor }}; color:#000;">
+            <span style="position:absolute; top:{{ $badgeTop }}; left:0.5rem; border-radius:9999px; padding:0.125rem 0.45rem; font-size:0.72rem; font-weight:700; background:{{ $ratingColor }}; color:#000;">
                 {{ number_format((float)$rating, 1) }}
             </span>
         @endif
 
         @if ($badge)
-            <span style="position:absolute; top:0.5rem; right:0.5rem; border-radius:9999px; padding:0.125rem 0.5rem; font-size:0.75rem; font-weight:600; {{ $badge['style'] }}">
+            <span style="position:absolute; top:{{ $badgeTop }}; right:0.5rem; border-radius:9999px; padding:0.125rem 0.5rem; font-size:0.75rem; font-weight:600; {{ $badge['style'] }}">
                 {{ $badge['label'] }}
             </span>
         @endif

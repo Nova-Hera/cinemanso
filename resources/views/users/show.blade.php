@@ -23,9 +23,9 @@
         {{-- Toggle: Reviews / Filmes --}}
         <div>
             <select x-model="tab"
-                    style="background:transparent; border:1px solid rgb(161,161,170); border-radius:0.5rem; padding:0.4rem 0.75rem; font-size:0.875rem; color:inherit; cursor:pointer;">
-                <option style="color:black" value="reviews">Reviews</option>
-                <option style="color:black" value="movies">Filmes</option>
+                    class="filter-select">
+                <option value="reviews">Reviews</option>
+                <option value="movies">Filmes</option>
             </select>
         </div>
 

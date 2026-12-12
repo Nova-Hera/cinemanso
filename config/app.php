@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tema de Natal
+    |--------------------------------------------------------------------------
+    |
+    | "auto" mostra os enfeites de 1 de dezembro a 6 de janeiro (horário de
+    | Brasília). "on" deixa sempre ligado e "off" desliga.
+    |
+    */
+
+    'christmas_theme' => env('CHRISTMAS_THEME', 'auto'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |
