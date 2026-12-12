@@ -55,4 +55,25 @@ class ChristmasThemeTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_pixel_font_and_body_class_render_only_in_season(): void
+    {
+        config(['app.christmas_theme' => 'auto']);
+
+        // o partial inteiro usa @vite (precisa de build/hot), então renderiza só o trecho do natal
+        $head = file_get_contents(resource_path('views/partials/head.blade.php'));
+        $this->assertSame(1, preg_match('/@christmas.*?@endchristmas/s', $head, $match));
+        $fontSnippet = $match[0];
+        $bodySnippet = '<body class="min-h-screen @christmas xmas @endchristmas">';
+
+        Carbon::setTestNow(Carbon::parse('2026-12-12 12:00', ChristmasTheme::TIMEZONE));
+        $this->assertStringContainsString('family=pixelify-sans:500,700', Blade::render($fontSnippet));
+        $this->assertStringContainsString('xmas', Blade::render($bodySnippet));
+
+        Carbon::setTestNow(Carbon::parse('2026-07-15 12:00', ChristmasTheme::TIMEZONE));
+        $this->assertStringNotContainsString('pixelify', Blade::render($fontSnippet));
+        $this->assertStringNotContainsString('xmas', Blade::render($bodySnippet));
+
+        Carbon::setTestNow();
+    }
 }

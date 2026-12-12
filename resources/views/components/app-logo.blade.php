@@ -9,5 +9,5 @@
     @endif
 </div>
 <div class="ms-1 grid flex-1 text-start text-sm">
-    <span class="mb-0.5 truncate leading-tight font-semibold">Cinemanso</span>
+    <span class="xmas-display mb-0.5 truncate leading-tight font-semibold">Cinemanso</span>
 </div>

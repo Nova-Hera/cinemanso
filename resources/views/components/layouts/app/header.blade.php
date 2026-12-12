@@ -3,7 +3,7 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-white dark:bg-zinc-800">
+    <body class="min-h-screen bg-white dark:bg-zinc-800 @christmas xmas @endchristmas">
         <x-christmas.snow />
 
         <flux:header container class="relative border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">

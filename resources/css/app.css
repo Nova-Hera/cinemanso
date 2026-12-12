@@ -123,6 +123,15 @@
     50% { transform: translate3d(12px, 50vh, 0); }
     to { transform: translate3d(0, 105vh, 0); }
 }
+/* fonte pixel só nos detalhes de exibição (logo, títulos de página, rótulo da sidebar); o corpo segue Instrument Sans.
+   o link da fonte só é carregado em época de natal (partials/head.blade.php) */
+body.xmas .xmas-display,
+body.xmas [data-flux-main] h1 {
+    font-family: 'Pixelify Sans', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+}
+body.xmas .xmas-display { font-weight: 600; letter-spacing: 0.02em; }
+body.xmas [data-flux-main] h1 { font-weight: 700; letter-spacing: 0.01em; }
+
 @media (prefers-reduced-motion: reduce) {
     .xmas-bulb { animation: none; }
     .xmas-snow { display: none; }

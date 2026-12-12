@@ -19,6 +19,13 @@ services:
       - "24454:24454/udp"
     environment:
       NEKO_DESKTOP_SCREEN: 1920x1080@30
+      # The host is a 4-core ARM VM with no hardware encoder, and the default pipeline (vp8enc cpu-used=4)
+      # took ~1.5-2 cores per session. This is that same default pipeline (copied from neko's
+      # "creating pipeline" log line) with only cpu-used raised to 16, libvpx's fastest realtime setting.
+      # Still VP8, so clients need nothing new. Keep the id "main" (the client asks for that video id).
+      NEKO_CAPTURE_VIDEO_CODEC: vp8
+      NEKO_CAPTURE_VIDEO_IDS: main
+      NEKO_CAPTURE_VIDEO_PIPELINES: '{"main":"ximagesrc display-name={display} show-pointer=false use-damage=false ! capsfilter caps=video/x-raw,framerate=25/1 name=framerate ! videoconvert ! queue max-size-buffers=1 max-size-time=0 max-size-bytes=0 leaky=downstream ! vp8enc name=encoder threads=4 buffer-initial-size=6144 buffer-optimal-size=9216 min-quantizer=4 max-quantizer=20 target-bitrate=1996800 end-usage=cbr deadline=1 undershoot=95 buffer-size=12288 keyframe-max-dist=25 cpu-used=16 ! appsink name=appsink"}'
       # Members live in memory and are (re)created by the Laravel app through the admin API each time
       # someone opens /neko (App\Services\Neko::syncMember), so each user gets their own name + avatar
       # (the `multiuser` provider only has one fixed profile per role). Only the bot admin exists at boot;

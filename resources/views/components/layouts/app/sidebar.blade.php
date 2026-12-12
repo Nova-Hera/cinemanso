@@ -10,7 +10,7 @@
     </script>
 </head>
 
-<body class="min-h-screen bg-white dark:bg-zinc-800">
+<body class="min-h-screen bg-white dark:bg-zinc-800 @christmas xmas @endchristmas">
     <style>
     html {
         height: 100%;
@@ -434,7 +434,7 @@
 
                     <div class="recent-divider">
                         <span
-                            class="sidebar-fade text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                            class="sidebar-fade xmas-display text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                             Recém-acessados
                         </span>
                         <div class="recent-divider-line"></div>
