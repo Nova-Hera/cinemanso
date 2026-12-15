@@ -2,3 +2,5 @@
 import './echo';
 import './profile-images';
 import './xmas-jingle';
+
+import './wheel-effects';

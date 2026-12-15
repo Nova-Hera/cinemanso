@@ -24,8 +24,8 @@ function reviewEditorData(initialValue, existingImageUrl) {
             out += t.slice(last, m.index);
             const [, quote, attr, bolditalic, bold, underline, strike, italic] = m;
             if (quote != null) {
-                out += '<span style="display:block;position:relative;margin:0.5rem 0;border:1px solid rgba(161,161,170,0.35);border-left:3px solid rgb(0,123,24);border-radius:0.375rem;background:rgba(161,161,170,0.07);padding:0.7rem 0.9rem 0.6rem 2rem;">'
-                     + '<span style="position:absolute;top:0.05rem;left:0.5rem;font-family:Georgia,serif;font-size:1.6rem;line-height:1;color:rgb(0,123,24);opacity:0.55;">&ldquo;</span>'
+                out += '<span style="display:block;position:relative;margin:0.5rem 0;border:1px solid rgba(161,161,170,0.35);border-left:3px solid var(--cm-accent);border-radius:0.375rem;background:rgba(161,161,170,0.07);padding:0.7rem 0.9rem 0.6rem 2rem;">'
+                     + '<span style="position:absolute;top:0.05rem;left:0.5rem;font-family:Georgia,serif;font-size:1.6rem;line-height:1;color:var(--cm-accent);opacity:0.55;">&ldquo;</span>'
                      + '<span style="display:block;font-style:italic;">' + process(quote) + '</span>'
                      + (attr ? '<span style="display:block;margin-top:0.4rem;font-size:0.75rem;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;opacity:0.55;">&mdash; ' + attr + '</span>' : '')
                      + '</span>';
@@ -114,6 +114,7 @@ function reviewEditorData(initialValue, existingImageUrl) {
             canvas.width = Math.round(bitmap.width * scale);
             canvas.height = Math.round(bitmap.height * scale);
             canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
 
             canvas.toBlob((blob) => {
                 if (!blob) return;
@@ -121,11 +122,21 @@ function reviewEditorData(initialValue, existingImageUrl) {
                 dt.items.add(new File([blob], 'pasted-image.jpg', { type: 'image/jpeg' }));
                 this.$refs.imageInput.files = dt.files;
                 this.$refs.removeImage.value = '0';
-                this.imagePreviewUrl = URL.createObjectURL(blob);
+                this.previewImage(blob);
             }, 'image/jpeg', 0.82);
         },
 
+        previewImage(image) {
+            this.releasePreview();
+            this.imagePreviewUrl = URL.createObjectURL(image);
+            this.$refs.removeImage.value = '0';
+        },
+        releasePreview() {
+            if (this.imagePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(this.imagePreviewUrl);
+        },
+        destroy() { this.releasePreview(); },
         removeImage() {
+            this.releasePreview();
             this.imagePreviewUrl = null;
             this.$refs.imageInput.value = '';
             this.$refs.removeImage.value = '1';
@@ -136,7 +147,7 @@ function reviewEditorData(initialValue, existingImageUrl) {
 @endonce
 
 @php
-    $existingImageUrl = $existingImage ? asset('storage/' . $existingImage) : null;
+    $existingImageUrl = $existingImage ? \App\Support\Studio::asset($existingImage) : null;
 @endphp
 
 <div
@@ -151,14 +162,14 @@ function reviewEditorData(initialValue, existingImageUrl) {
 
     <div
         :style="focused
-            ? 'border:1px solid rgb(23,221,98); box-shadow:0 0 0 3px rgba(23,221,98,0.25);'
-            : 'border:1px solid rgb(228,228,231);'"
+            ? 'border:1px solid var(--cm-accent); box-shadow:0 0 0 3px #ff795433;'
+            : 'border:1px solid var(--cm-line);'"
         style="display:flex; flex-direction:column; border-radius:0.5rem; overflow:hidden; transition:border-color 150ms ease, box-shadow 150ms ease;"
         class="dark:border-zinc-700"
     >
         {{-- Toolbar: open/close are the real delimiters; placeholder is inserted default text --}}
         <div
-            style="display:flex; gap:0.15rem; padding:0.3rem; border-bottom:1px solid rgb(228,228,231);"
+            style="display:flex; gap:0.15rem; padding:0.3rem; border-bottom:1px solid var(--cm-line);"
             class="bg-zinc-50 dark:bg-zinc-800 dark:border-zinc-700"
         >
             @php
@@ -186,7 +197,7 @@ function reviewEditorData(initialValue, existingImageUrl) {
             x-ref="textarea"
             x-model="content"
             name="{{ $name }}"
-            placeholder="Sua review aqui..."
+            aria-label="{{ $label ?: 'Avaliação' }}" placeholder="Como foi a sessão?"
             rows="{{ $rows }}"
             @if ($required) required @endif
             x-on:focus="focused = true"
@@ -197,14 +208,15 @@ function reviewEditorData(initialValue, existingImageUrl) {
         ></textarea>
     </div>
 
-    <input type="file" name="image" x-ref="imageInput" accept="image/*" style="display:none">
+    <input type="file" name="image" x-ref="imageInput" accept="image/*" style="display:none" x-on:change="if ($el.files[0]) previewImage($el.files[0])">
+    <button class="cine-link" type="button" x-on:click="$refs.imageInput.click()" x-text="imagePreviewUrl ? 'Trocar imagem' : 'Anexar imagem'"></button>
     <input type="hidden" name="remove_image" x-ref="removeImage" value="0">
 
     {{-- Pasted image preview: same accent styling as the quote block, no corner glyph --}}
     <div
         x-show="imagePreviewUrl"
         x-cloak
-        style="position:relative; border:1px solid rgba(161,161,170,0.35); border-left:3px solid rgb(0,123,24); border-radius:0.375rem; background:rgba(161,161,170,0.07); padding:0.7rem 0.9rem;"
+        style="position:relative; border:1px solid rgba(161,161,170,0.35); border-left:3px solid var(--cm-accent); border-radius:0.375rem; background:rgba(161,161,170,0.07); padding:0.7rem 0.9rem;"
     >
         <button
             type="button"

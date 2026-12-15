@@ -6,7 +6,7 @@ window.Pusher = Pusher;
 
 // Only boot Echo when a Reverb key is configured. Without it the app still works —
 // the wheel falls back to its 3s polling to detect spins.
-if (import.meta.env.VITE_REVERB_APP_KEY) {
+if (!document.querySelector('meta[name="cinemanso-studio"]') && import.meta.env.VITE_REVERB_APP_KEY) {
     // In production Caddy serves Reverb on the app's own host (wss://<host>/app/...),
     // so host/port default to wherever the page was loaded from. Locally set
     // VITE_REVERB_HOST/PORT/SCHEME to point at `php artisan reverb:start`.

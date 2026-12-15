@@ -11,35 +11,12 @@ class MovieController extends Controller
         $movie->load('reviews.user', 'addedBy');
 
         $ratings = $movie->reviews->pluck('rating');
-        $count   = $ratings->count();
-
-        $media   = $movie->rating;
-
-        $sorted = $ratings->sort()->values();
-        if ($count === 0) {
-            $mediana = null;
-        } elseif ($count % 2 === 0) {
-            $mediana = round(($sorted[$count / 2 - 1] + $sorted[$count / 2]) / 2, 1);
-        } else {
-            $mediana = round($sorted[intdiv($count, 2)], 1);
-        }
-
-        $moda = null;
-
-        if ($count > 0) {
-            $values = $ratings->toArray();
-            $counts = array_count_values($values);
-            $max = max($counts);
-
-            $moda = array_keys($counts, $max);
-            $moda = count($moda) >= 4
-                ? 'Multimodal'
-                : implode('; ', array_map(
-                    fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.'),
-                    $moda
-                ));
-
-        }
+        $media = $movie->rating;
+        $mediana = $ratings->median();
+        $scores = $movie->modalRatings();
+        $moda = count($scores) >= 4 ? 'Multimodal' : implode(' · ', array_map(
+            fn ($score) => str_replace('.', ',', (string) $score), $scores
+        ));
 
         $totalRated = Movie::whereNotNull('rating')->count();
 

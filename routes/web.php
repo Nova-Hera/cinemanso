@@ -32,7 +32,7 @@ Route::get('movies', function () {
         }),
         'moda' => $movies->sortByDesc(
             fn($m) => $m->reviews->isEmpty() ? -1
-                : $m->reviews->pluck('rating')->countBy()->sortDesc()->keys()->first()
+                : $m->modalRatings()[0]
         ),
         default => $movies->sortBy(fn ($m) => $m->sort_title, SORT_NATURAL),
     };
@@ -53,7 +53,7 @@ Route::view('dashboard', 'dashboard')
     ->name('dashboard');
 
 Route::get('reviews/{movie:slug}/{user:username}', function ($movie, $username) {
-    return view('reviews.movie.user.show', ['slug' => $movie, 'username' => $username]);
+    return redirect()->route('movies.show', ['movie' => $movie])->withFragment('review-' . rawurlencode($username));
 })->name('reviews.movie.user.show');
 
 Route::get('user/{user:username}', [\App\Http\Controllers\UserController::class, 'show'])->name('users.show');
@@ -80,28 +80,8 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
 });
 
-use Illuminate\Support\Facades\Artisan;
-
-Route::get('/setup-imdb-secret', function () {
-    $output = "";
-
-    // 1. Roda a Migration
-    try {
-        Artisan::call('migrate', ['--force' => true]);
-        $output .= "<b>Migration:</b><br><pre>" . Artisan::output() . "</pre><br>";
-    } catch (\Exception $e) {
-        $output .= "<b>Erro na Migration:</b> " . $e->getMessage() . "<br><br>";
-    }
-
-    // 2. Roda o Comando de Sincronização do IMDb
-    try {
-        Artisan::call('movies:sync-imdb-ids');
-        $output .= "<b>Sync IMDb:</b><br><pre>" . Artisan::output() . "</pre>";
-    } catch (\Exception $e) {
-        $output .= "<b>Erro no Sync:</b> " . $e->getMessage() . "<br>";
-    }
-
-    return $output;
-});
+if (config('studio.enabled') && app()->environment('local')) {
+    require __DIR__.'/studio.php';
+}
 
 require __DIR__.'/auth.php';

@@ -2,37 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use App\Models\Movie;
 use App\Models\Reviews;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 class ReviewController extends Controller
 {
+    private const RULES = [
+        'rating'  => 'required|numeric|min:0|max:10',
+        'content' => 'required|string',
+        'image'   => 'nullable|image|max:4096',
+    ];
+
     public function store(Request $request)
     {
-        $request->validate([
-            'movie_id' => 'required|exists:movies,id',
-            'rating'   => 'required|numeric|min:0|max:10',
-            'content'  => 'required|string',
-            'image'    => 'nullable|image|max:4096',
-        ]);
+        $request->validate(self::RULES + ['movie_id' => 'required|exists:movies,id']);
 
-        $movie = Movie::findOrFail($request->movie_id);
-
-        Reviews::create([
-            'user_id'    => auth()->id(),
-            'movie_id'   => $movie->id,
-            'content'    => $request->content,
-            'image_path' => $request->hasFile('image') ? $request->file('image')->store('review-images', 'public') : null,
-            'rating'     => $request->rating,
-            'status'     => 'published',
-        ]);
-
-        $movie->update(['rating' => $movie->reviews()->avg('rating')]);
-
-        return redirect()->route('movies.show', $movie->slug);
+        return $this->save($request, new Reviews([
+            'movie_id' => $request->movie_id,
+            'user_id'  => auth()->id(),
+            'status'   => 'published',
+        ]));
     }
 
     public function edit(Reviews $review)
@@ -52,35 +47,76 @@ class ReviewController extends Controller
             abort(403);
         }
 
-        $request->validate([
-            'rating'  => 'required|numeric|min:0|max:10',
-            'content' => 'required|string',
-            'image'   => 'nullable|image|max:4096',
-        ]);
+        $request->validate(self::RULES + ['remove_image' => 'sometimes|boolean']);
 
-        $imagePath = $review->image_path;
+        return $this->save($request, $review);
+    }
 
+    private function save(Request $request, Reviews $review)
+    {
+        $movie = Movie::findOrFail($review->movie_id);
+        $newImage = null;
         if ($request->hasFile('image')) {
-            if ($imagePath) {
-                Storage::disk('public')->delete($imagePath);
+            try {
+                $newImage = $request->file('image')->store('review-images', 'public');
+                if (!$newImage) {
+                    throw new RuntimeException('Could not write review image to the public disk.');
+                }
+            } catch (Throwable $e) {
+                report($e);
+                // Validation redirects keep rating and text in old() for retry.
+                throw ValidationException::withMessages([
+                    'image' => 'Não foi possível salvar a imagem. Anexe-a novamente ou envie só o texto.',
+                ]);
             }
-            $imagePath = $request->file('image')->store('review-images', 'public');
-        } elseif ($request->input('remove_image') === '1') {
-            if ($imagePath) {
-                Storage::disk('public')->delete($imagePath);
-            }
-            $imagePath = null;
         }
 
-        $review->update([
-            'rating'     => $request->rating,
-            'content'    => $request->content,
-            'image_path' => $imagePath,
-        ]);
+        try {
+            DB::transaction(function () use ($request, $review, $movie, $newImage) {
+                // Serialize reviews of this film before reading the average or replacing a file.
+                $movie = Movie::lockForUpdate()->findOrFail($movie->getKey());
+                if ($review->exists) {
+                    $review = Reviews::where('movie_id', $movie->getKey())
+                        ->where('user_id', auth()->id())
+                        ->lockForUpdate()->findOrFail($review->getKey());
+                }
+                $oldImage = $review->image_path;
+                $review->rating = $request->rating;
+                $review->content = $request->content;
+                if ($newImage || $request->boolean('remove_image')) {
+                    $review->image_path = $newImage;
+                }
 
-        $movie = $review->movie;
-        $movie->update(['rating' => $movie->reviews()->avg('rating')]);
+                if (!$review->save() || !$movie->update(['rating' => $movie->reviews()->avg('rating')])) {
+                    throw new RuntimeException('Review or rating update was cancelled.');
+                }
+
+                if ($oldImage && $oldImage !== $review->image_path) {
+                    DB::afterCommit(fn () => $this->deleteImage($oldImage));
+                }
+            });
+        } catch (Throwable $e) {
+            if ($newImage) {
+                $this->deleteImage($newImage);
+            }
+            report($e);
+            throw ValidationException::withMessages([
+                'content' => 'A avaliação não foi salva. Confira o texto e tente novamente.',
+            ]);
+        }
 
         return redirect()->route('movies.show', $movie->slug);
+    }
+
+    private function deleteImage(string $path): void
+    {
+        // A cleanup error must never undo the successful replacement.
+        try {
+            if (!Storage::disk('public')->delete($path)) {
+                throw new RuntimeException('Could not remove an unused review image.');
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 }

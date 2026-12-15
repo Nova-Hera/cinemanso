@@ -112,4 +112,54 @@ class WheelTest extends TestCase
         $this->assertSame(1, WheelDraw::count());
         Exceptions::assertReported(fn (\RuntimeException $e) => $e->getMessage() === 'push is down');
     }
+
+    public function test_joining_a_draw_resumes_at_eight_seconds_and_resolves_at_sixteen(): void
+    {
+        Event::fake([WheelSpun::class, WheelStateChanged::class]);
+        $start = now()->startOfSecond();
+        $this->travelTo($start);
+        $this->openWheels();
+        $this->click($this->bob, $this->bobWheel);
+        $this->click($this->alice, $this->aliceWheel);
+        $draw = WheelDraw::sole();
+        $this->aliceWheel->assertSet('elapsedMs', 0)->assertSeeHtml('spinDuration: 16000');
+
+        foreach ([8, 15] as $second) {
+            $this->travelTo($start->copy()->addSeconds($second));
+            Livewire::actingAs($this->bob)->test(Wheel::class)
+                ->assertSet('initShowResult', false)
+                ->assertSeeHtml('data-elapsed="'.($second * 1000).'"')
+                ->assertDispatched('wheel-spin', drawId: $draw->id, elapsedMs: $second * 1000)
+                ->call('poll')->assertNotDispatched('wheel-spin');
+        }
+        $this->travelTo($start->copy()->addSeconds(16));
+        $late = Livewire::actingAs($this->bob)->test(Wheel::class)
+            ->assertSet('initShowResult', true)->assertSeeHtml('data-resolved="1"')
+            ->assertSet('result.id', $draw->movie_id)->assertNotDispatched('wheel-spin');
+        $this->assertEqualsWithDelta(fmod(360 - $draw->target_angle, 360), $late->get('initRotation'), .001);
+        $this->assertSame(1, WheelDraw::count());
+    }
+
+    public function test_the_rendered_wheel_obeys_the_brasilia_season_and_overrides(): void
+    {
+        Event::fake([WheelSpun::class, WheelStateChanged::class]);
+        $this->withoutVite()->actingAs($this->alice);
+        foreach ([
+            ['auto', '2026-12-01 02:59:59', 'cinema'],
+            ['auto', '2026-12-01 03:00:00', 'christmas'],
+            ['auto', '2027-01-07 02:59:59', 'christmas'],
+            ['auto', '2027-01-07 03:00:00', 'cinema'],
+            ['off', '2026-12-25 18:00:00', 'cinema'],
+            ['on', '2026-07-15 18:00:00', 'christmas'],
+        ] as [$mode, $utc, $season]) {
+            config(['app.christmas_theme' => $mode]);
+            $this->travelTo(\Illuminate\Support\Carbon::parse($utc, 'UTC'));
+            $page = $this->get(route('wheel'))->assertOk()->assertSeeHtml('data-season="'.$season.'"');
+            if ($season === 'christmas') {
+                $page->assertSeeHtml('class="xmas-lights"')->assertSeeHtml('class="xmas-hat"');
+            } else {
+                $page->assertDontSeeHtml('class="xmas-lights"')->assertDontSeeHtml('class="xmas-hat"');
+            }
+        }
+    }
 }

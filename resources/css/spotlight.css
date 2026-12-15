@@ -1,0 +1,85 @@
+/* An inactive panel still sizes the hero but can't be read, focused or selected. */
+.cine-panels {
+    display:grid;
+    width:100%;
+    min-width:0;
+    grid-template-columns:minmax(0,1fr);
+    gap:inherit;
+}
+.cine-panel {
+    grid-area:1 / 1;
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:inherit;
+    align-content:center;
+    justify-items:start;
+    overflow-wrap:anywhere;
+}
+.cine-panel[aria-hidden="true"] {
+    visibility:hidden;
+    pointer-events:none;
+}
+.cine-panel[aria-hidden="false"] {
+    animation:cine-reveal .28s var(--cm-ease);
+}
+@keyframes cine-reveal {
+    from {opacity:.55;translate:0 5px}
+    to   {opacity:1;translate:0 0}
+}
+
+/* The links are stationary. Only their sleeves move, so lifting the poster
+   doesn't transfer hover to the next film or change the tap target. */
+.cine-fan.cine-spot a[data-slot] {
+    --offset:0%;
+    --tilt:0deg;
+    --scale:1;
+    transform:translateX(var(--offset)) rotate(var(--tilt)) scale(var(--scale));
+    transition:none;
+    animation:none;
+    outline:none;
+    box-shadow:none;
+    overflow:visible;
+    filter:none;
+    z-index:1;
+    touch-action:manipulation;
+}
+.cine-fan.cine-spot a[data-slot="1"] {--offset:-52%;--tilt:-13deg;--scale:.93}
+.cine-fan.cine-spot a[data-slot="2"] {--offset:52%;--tilt:13deg;--scale:.93}
+.cine-fan.cine-spot a[data-slot="0"] {z-index:2}
+.cine-fan.cine-spot a[aria-current="true"] {z-index:3}
+.cine-sleeve {
+    display:block;
+    border-radius:inherit;
+    pointer-events:none;
+    overflow:hidden;
+    outline:1px solid #ffffff36;
+    box-shadow:0 16px 38px -4px #0b041270;
+    transform:translateY(2%) scale(.94);
+    filter:brightness(.73);
+    transition:transform .45s var(--cm-ease),filter .3s,box-shadow .38s;
+}
+.cine-sleeve>* {width:100%;height:100%;object-fit:cover}
+.cine-spot a[aria-current="true"] .cine-sleeve {
+    transform:translateY(-1%) scale(1.035);
+    filter:brightness(1);
+    outline-color:#ffddb986;
+    box-shadow:0 20px 42px -6px #0b0412bf;
+}
+.cine-spot a:focus-visible .cine-sleeve {
+    outline:3px solid #ffcc83;
+    outline-offset:4px;
+}
+/* The two outer posters rotate around their lower edge. Reserve space for
+   the far corners even when the active poster grows. */
+.cine-spot{container-type:inline-size}
+.cine-fan.cine-spot a[data-slot]{height:min(100%,56cqw)}
+@media (min-width:701px) and (max-width:900px) {
+    .cine-hero{grid-template-columns:minmax(0,1fr);gap:1.2rem}
+    .cine-hero::before{inset:-30% -30% 28%;mask-image:none}
+    .cine-spot{grid-row:1;height:min(32vw,15rem);margin-bottom:.7rem}
+    .cine-summary{max-width:65ch}
+}
+@media (prefers-reduced-motion:reduce) {
+    .cine-panel[aria-hidden="false"] {animation:none}
+    .cine-spot .cine-sleeve,.cine-spot a[aria-current="true"] .cine-sleeve {transform:none;transition:none}
+}

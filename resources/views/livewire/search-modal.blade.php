@@ -22,13 +22,13 @@ new class extends Component {
 
     public function updatedQuery(): void
     {
-        if (strlen(trim($this->query)) < 2) {
+        if (mb_strlen(trim($this->query)) < 2) {
             $this->movies = [];
             $this->users = [];
             return;
         }
 
-        $q = '%' . $this->query . '%';
+        $q = '%' . trim($this->query) . '%';
         $this->movies = Movie::where('title', 'like', $q)->limit(5)->get(['id', 'title', 'slug', 'poster', 'status'])->toArray();
         $this->users = User::where('name', 'like', $q)->orWhere('username', 'like', $q)->limit(5)->get(['id', 'name', 'username', 'profile_picture'])->toArray();
     }
@@ -41,78 +41,47 @@ new class extends Component {
 
 <div>
     @if ($open)
-        <div
-            class="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
-            @keydown.escape.window="$wire.close()"
-        >
-            <div class="absolute inset-0 bg-black/60" wire:click="close"></div>
-
-            <div class="relative w-full max-w-lg rounded-xl bg-white dark:bg-zinc-900 shadow-2xl border border-zinc-200 dark:border-zinc-700 overflow-hidden">
-                <div class="p-4 border-b border-zinc-200 dark:border-zinc-700">
-                    <input
-                        type="text"
-                        wire:model.live.debounce.200ms="query"
-                        placeholder="Buscar filmes ou usuários..."
-                        class="w-full rounded-lg bg-zinc-100 dark:bg-zinc-800 border-0 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-green-500 placeholder:text-zinc-400"
-                        x-init="$el.focus()"
-                    />
+        <div class="cine-modal fixed inset-0 flex items-start justify-center"
+             role="dialog" aria-modal="true" aria-label="Busca" x-data x-trap.inert.noscroll="true"
+             @keydown.escape.window="$wire.close()">
+            <div class="absolute inset-0" wire:click="close"></div>
+            <div class="relative w-full max-w-lg overflow-hidden">
+                <div class="cine-find">
+                    <input type="search" wire:model.live.debounce.200ms="query"
+                           placeholder="Buscar filmes ou pessoas" aria-label="Buscar filmes ou pessoas"
+                           class="cine-search" x-init="$nextTick(() => $el.focus())" />
+                    <button type="button" class="cine-link" aria-label="Fechar busca" wire:click="close"><x-cm-icon name="close" /></button>
                 </div>
-
-                @if(strlen(trim($query)) >= 2)
-                    @if (empty($movies) && empty($users))
-                        <div class="p-6 text-center text-sm text-zinc-400">Nenhum resultado encontrado.</div>
+                <div class="cine-results" aria-live="polite">
+                    @if (mb_strlen(trim($query)) < 2)
+                        <p>Digite pelo menos dois caracteres.</p>
+                    @elseif (empty($movies) && empty($users))
+                        <p>Nenhum resultado. Tente outra grafia ou parte do nome.</p>
                     @else
-                        <div class="max-h-96 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800">
-                            @if(!empty($movies))
-                                <div class="px-4 py-2">
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mb-1">Filmes</p>
-                                    @foreach ($movies as $movie)
-                                        <a href="{{ route('movies.show', $movie['slug']) }}" wire:navigate wire:click="close"
-                                           class="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
-                                            @if ($movie['poster'])
-                                                <img src="{{ asset('storage/' . $movie['poster']) }}" alt="{{ $movie['title'] }}" class="h-10 w-7 rounded object-cover flex-shrink-0" />
-                                            @else
-                                                <div class="h-10 w-7 rounded bg-zinc-200 dark:bg-zinc-700 flex-shrink-0"></div>
-                                            @endif
-                                            <span class="text-sm font-medium truncate flex-1">{{ $movie['title'] }}</span>
-                                            @php
-                                                $sb = match($movie['status']) {
-                                                    'watched'   => ['label' => 'Visto',      'style' => 'background:rgb(23,221,98);color:#000'],
-                                                    'watching'  => ['label' => 'Assistindo', 'style' => 'background:rgb(217,119,6);color:#fff'],
-                                                    'watchlist' => ['label' => 'Watchlist',  'style' => 'background:rgb(82,82,91);color:#fff'],
-                                                    default     => null,
-                                                };
-                                            @endphp
-                                            @if ($sb)
-                                                <span style="{{ $sb['style'] }}; border-radius:9999px; padding:0.125rem 0.5rem; font-size:0.7rem; font-weight:600; flex-shrink:0;">
-                                                    {{ $sb['label'] }}
-                                                </span>
-                                            @endif
-                                        </a>
-                                    @endforeach
-                                </div>
-                            @endif
-
-                            @if(!empty($users))
-                                <div class="px-4 py-2">
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mb-1">Usuários</p>
-                                    @foreach ($users as $user)
-                                        <a href="{{ route('users.show', $user['username']) }}" wire:navigate wire:click="close"
-                                           class="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
-                                            <img src="{{ asset('storage/' . ($user['profile_picture'] ?: 'default-profile.png')) }}" alt="{{ $user['name'] }}" class="h-8 w-8 rounded-full object-cover flex-shrink-0" />
-                                            <div class="min-w-0">
-                                                <p class="text-sm font-medium truncate">{{ $user['name'] }}</p>
-                                                <p class="text-xs text-zinc-400 truncate">{{ $user['username'] }}</p>
-                                            </div>
-                                        </a>
-                                    @endforeach
-                                </div>
-                            @endif
-                        </div>
+                        @if ($movies)
+                            <p>Filmes</p>
+                            @foreach ($movies as $movie)
+                                <a href="{{ route('movies.show', $movie['slug']) }}" wire:navigate wire:key="movie-{{ $movie['id'] }}">
+                                    <x-film-art :movie="$movie" class="cine-thumb" />
+                                    <strong>{{ $movie['title'] }}</strong>
+                                    <small>{{ match($movie['status']) {
+                                        'watched' => 'Visto', 'watching' => 'Assistindo', 'watchlist' => 'Para assistir', default => ''
+                                    } }}</small>
+                                </a>
+                            @endforeach
+                        @endif
+                        @if ($users)
+                            <p>Pessoas</p>
+                            @foreach ($users as $user)
+                                <a href="{{ route('users.show', $user['username']) }}" wire:navigate wire:key="person-{{ $user['id'] }}">
+                                    <x-cm-avatar :user="$user" />
+                                    <strong>{{ $user['name'] }}</strong>
+                                    <small>{{ $user['username'] }}</small>
+                                </a>
+                            @endforeach
+                        @endif
                     @endif
-                @else
-                    <div class="p-4 text-center text-sm text-zinc-400">O Xbox series X é como um geladeira moderna: é onde tem tudo q vc gosta e deicha sua comida mais preservada e saborosa.</div>
-                @endif
+                </div>
             </div>
         </div>
     @endif

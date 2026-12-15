@@ -46,6 +46,19 @@ class Movie extends Model
         return Str::lower(Str::ascii($this->title));
     }
 
+    /** Most common scores, preserving decimals on SQLite and MySQL alike. */
+    public function modalRatings(): array
+    {
+        $counts = $this->reviews->countBy(fn ($review) => (string) (float) $review->rating);
+        if ($counts->isEmpty()) {
+            return [];
+        }
+
+        $max = $counts->max();
+        return $counts->filter(fn ($n) => $n === $max)->keys()
+            ->map(fn ($score) => (float) $score)->sortDesc()->values()->all();
+    }
+
     public function reviews()
     {
         return $this->hasMany(Reviews::class);

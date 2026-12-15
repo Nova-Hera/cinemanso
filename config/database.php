@@ -16,7 +16,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => \App\Support\Studio::requested() ? 'studio' : env('DB_CONNECTION', 'sqlite'),
 
     /*
     |--------------------------------------------------------------------------
@@ -30,6 +30,14 @@ return [
     */
 
     'connections' => [
+
+        'studio' => [
+            'driver' => 'sqlite',
+            'database' => database_path('studio.sqlite'),
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+            'busy_timeout' => 3000,
+        ],
 
         'sqlite' => [
             'driver' => 'sqlite',

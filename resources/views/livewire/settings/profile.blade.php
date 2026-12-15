@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -57,61 +58,97 @@ new class extends Component {
             'banner' => ['nullable', 'image', 'max:2048'],
         ]);
 
-        $user->fill([
-            'name'  => $validated['name'],
-            'email' => $validated['email'],
-        ]);
-
-        if ($this->photo) {
-            $path = $this->photo->store('profile-pictures', 'public');
-
-            $old = $user->profile_picture;
-            if ($old && $old !== self::DEFAULT_PICTURE) {
-                Storage::disk('public')->delete($old);
-            }
-
-            $user->profile_picture = $path;
-            $this->profile_picture = $path;
-            $this->photo = null;
+        $values = ['name' => $validated['name'], 'email' => $validated['email']];
+        if (!$this->saveProfile($values, ['photo' => $this->photo, 'banner' => $this->banner])) {
+            return;
         }
 
-        if ($this->banner) {
-            $path = $this->banner->store('banners', 'public');
-
-            if ($user->banner) {
-                Storage::disk('public')->delete($user->banner);
-            }
-
-            $user->banner = $path;
-            $this->banner_path = $path;
-            $this->banner = null;
-        }
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
+        $this->profile_picture = $user->profile_picture ?: self::DEFAULT_PICTURE;
+        $this->banner_path = $user->banner;
+        $this->banner = $this->photo = null;
         $this->dispatch('profile-updated', name: $user->name);
     }
 
-    /**
-     * Remove the banner of the currently authenticated user.
-     */
     public function removeBanner(): void
     {
-        $user = Auth::user();
+        if ($this->saveProfile(['banner' => null], [])) {
+            $this->resetErrorBag('banner');
+            $this->banner_path = $this->banner = null;
+        }
+    }
 
-        if ($user->banner) {
-            Storage::disk('public')->delete($user->banner);
+    private function saveProfile(array $values, array $uploads): bool
+    {
+        $this->resetErrorBag('profile');
+        $pending = [];
+        $field = 'profile';
+        try {
+            foreach (array_filter($uploads) as $field => $file) {
+                $column = $field === 'photo' ? 'profile_picture' : 'banner';
+                $folder = $field === 'photo' ? 'profile-pictures' : 'banners';
+                $path = $folder.'/'.$file->hashName();
+                $pending[] = $path;
+                // Livewire's storeAs returns a path even when the disk rejects the write.
+                $stream = $file->readStream();
+                try {
+                    if (!is_resource($stream) || !Storage::disk('public')->put($path, $stream)) {
+                        throw new \RuntimeException('Could not store profile media.');
+                    }
+                } finally {
+                    if (is_resource($stream)) {
+                        fclose($stream);
+                    }
+                }
+                $values[$column] = $path;
+            }
+
+            $field = 'profile';
+            $saved = DB::transaction(function () use ($values) {
+                $user = User::lockForUpdate()->findOrFail(Auth::id());
+                $previous = [$user->profile_picture, $user->banner];
+                $user->fill($values);
+                if ($user->isDirty('email')) {
+                    $user->email_verified_at = null;
+                }
+                if (!$user->save()) {
+                    throw new \RuntimeException('Profile save was cancelled.');
+                }
+
+                $obsolete = array_diff($previous, [$user->profile_picture, $user->banner]);
+                DB::afterCommit(fn () => $this->discardMedia($obsolete));
+
+                return $user;
+            });
+        } catch (\Throwable $error) {
+            $this->discardMedia($pending);
+            report($error);
+            $this->addError($field, $field === 'profile'
+                ? 'Não foi possível salvar o perfil. Tente novamente.'
+                : 'Não foi possível salvar a imagem. Tente novamente.');
+
+            return false;
         }
 
-        $user->banner = null;
-        $user->save();
+        Auth::user()->setRawAttributes($saved->getAttributes(), true);
 
-        $this->banner_path = null;
-        $this->banner = null;
+        return true;
+    }
+
+    private function discardMedia(array $paths): void
+    {
+        foreach (array_filter($paths) as $path) {
+            if ($path === self::DEFAULT_PICTURE) {
+                continue;
+            }
+            try {
+                if (!Storage::disk('public')->delete($path)) {
+                    throw new \RuntimeException('Could not remove unused profile media.');
+                }
+            } catch (\Throwable $error) {
+                // Cleanup must not undo a successful save or delete its replacement.
+                report($error);
+            }
+        }
     }
 
     /**
@@ -136,31 +173,25 @@ new class extends Component {
 <section class="w-full">
     @include('partials.settings-heading')
 
-    <x-settings.layout :heading="__('Perfil')" :subheading="__('Atualiza tuas informações de perfil abaixo')">
+    <x-settings.layout current="profile" :heading="__('Perfil')" :subheading="__('Escolha como você aparece para o grupo e atualize seu e-mail.')">
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
             <div class="space-y-4">
                 <flux:label>{{ __('Imagens do perfil') }}</flux:label>
 
                 <div>
-                    <div class="relative w-full overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-gradient-to-br from-green-100 to-zinc-100 dark:from-green-950 dark:to-zinc-900" style="aspect-ratio: 4.8 / 1">
-                        @php $bannerPreview = $banner?->isPreviewable() ? $banner->temporaryUrl() : ($banner_path ? asset('storage/' . $banner_path) : null); @endphp
+                    <div class="cm-banner">
+                        @php $bannerPreview = $banner?->isPreviewable() ? $banner->temporaryUrl() : ($banner_path ? \App\Support\Studio::asset($banner_path) : null); @endphp
                         @if ($bannerPreview)
-                            <img
-                                src="{{ $bannerPreview }}"
-                                alt=""
-                                class="absolute inset-0 h-full w-full object-cover"
-                            />
+                            <img src="{{ $bannerPreview }}" alt="">
+                        @else
+                            <x-auth-panorama />
                         @endif
                     </div>
-                    <div class="-mt-7 flex px-3">
-                        <span class="relative flex h-16 w-16 shrink-0 overflow-hidden rounded-full border-[3px] border-white dark:border-zinc-800">
-                            <img
-                                src="{{ $photo ? $photo->temporaryUrl() : asset('storage/' . $profile_picture) }}"
-                                alt="{{ $name }}"
-                                class="h-full w-full object-cover"
-                            />
-                        </span>
-                    </div>
+                    @if ($photo?->isPreviewable())
+                        <img class="cm-avatar-preview object-cover" src="{{ $photo->temporaryUrl() }}" alt="Prévia da foto de perfil">
+                    @else
+                        <x-cm-avatar :user="auth()->user()" class="cm-avatar-preview" />
+                    @endif
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -182,7 +213,7 @@ new class extends Component {
                             <span class="text-xs text-red-500">{{ $message }}</span>
                         @enderror
                         @if ($banner_path && ! $banner)
-                            <button type="button" wire:click="removeBanner" class="self-start cursor-pointer text-xs text-zinc-500 underline hover:text-red-500 dark:text-zinc-400">
+                            <button type="button" wire:click="removeBanner" wire:confirm="Remover o banner atual do perfil?" class="self-start cursor-pointer text-xs text-zinc-500 underline hover:text-red-500 dark:text-zinc-400">
                                 {{ __('Remover banner') }}
                             </button>
                         @endif
@@ -197,7 +228,7 @@ new class extends Component {
             <flux:input wire:model="name" :label="__('Nome')" type="text" required autofocus autocomplete="name" />
 
             <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <flux:input wire:model="email" :label="__('E-mail')" type="email" required autocomplete="email" />
 
                 @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail &&! auth()->user()->hasVerifiedEmail())
                     <div>
@@ -217,6 +248,10 @@ new class extends Component {
                     </div>
                 @endif
             </div>
+
+            @error('profile')
+                <p role="alert" class="text-sm text-red-500">{{ $message }}</p>
+            @enderror
 
             <div class="flex items-center gap-4">
                 <div class="flex items-center justify-end">

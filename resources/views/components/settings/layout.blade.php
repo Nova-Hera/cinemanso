@@ -1,20 +1,20 @@
-<div class="flex items-start max-md:flex-col">
-    <div class="me-10 w-full pb-4 md:w-[220px]">
-        <flux:navlist>
-            <flux:navlist.item :href="route('settings.profile')" wire:navigate>{{ __('Perfil') }}</flux:navlist.item>
-            <flux:navlist.item :href="route('settings.password')" wire:navigate>{{ __('Senha') }}</flux:navlist.item>
-            <flux:navlist.item :href="route('settings.appearance')" wire:navigate>{{ __('Aparência') }}</flux:navlist.item>
-        </flux:navlist>
-    </div>
-
-    <flux:separator class="md:hidden" />
-
-    <div class="flex-1 self-stretch max-md:pt-6">
-        <flux:heading>{{ $heading ?? '' }}</flux:heading>
-        <flux:subheading>{{ $subheading ?? '' }}</flux:subheading>
-
-        <div class="mt-5 w-full max-w-lg">
-            {{ $slot }}
-        </div>
+<div class="cm-settings">
+    <nav aria-label="Configurações da conta">
+        @foreach (['profile' => 'Perfil', 'password' => 'Senha', 'appearance' => 'Aparência'] as $section => $label)
+            <a href="{{ route('settings.'.$section) }}"
+                @if($current === $section) aria-current="page" @endif wire:navigate>
+                {{ $label }}
+            </a>
+        @endforeach
+    </nav>
+    <div class="cm-settings__panel">
+        <header class="cm-form-title">
+            <h2>{{ $heading ?? '' }}</h2>
+            <p>{{ $subheading ?? '' }}</p>
+        </header>
+        @if ($current !== 'appearance' && \App\Support\Studio::active() && auth()->id() === 1)
+            <p class="cm-notice" role="note">A conta de demonstração não tem senha de acesso. Para testar a troca de senha ou a exclusão, saia e crie uma conta local.</p>
+        @endif
+        {{ $slot }}
     </div>
 </div>

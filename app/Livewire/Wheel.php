@@ -8,7 +8,7 @@ use App\Models\Movie;
 use App\Models\WheelDraw;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\On;
+use App\Support\Studio;
 use Livewire\Component;
 
 #[Layout('components.layouts.app', ['title' => 'Roleta'])]
@@ -29,12 +29,12 @@ class Wheel extends Component
     public ?int   $lastAnimatedDrawId = null;
 
     private const RESULT_WINDOW_MIN = 10;   // how long the result card + winning layout stays shown
-    private const SPIN_FRESH_SEC    = 15;   // a draw newer than this triggers the spin animation
+    private const SPIN_SECONDS = 16;
+    public int $elapsedMs = 0;
 
     private array $palette = [
-        '#facc15', '#f97316', '#6366f1',
-        '#ec4899', '#06b6d4', '#f59e0b',
-        '#8b5cf6', '#ef4444',
+        '#b74137', '#286477', '#82539d', '#aa572b', '#4362a1',
+        '#a94068', '#287467', '#a96b20', '#61519b', '#963c36',
     ];
 
     public function mount(): void
@@ -48,6 +48,18 @@ class Wheel extends Component
     {
         $this->heartbeat();
         $this->refresh();
+    }
+
+    #[\Livewire\Attributes\Locked]
+    public ?int $dismissedDrawId = null;
+
+    /** Leave the result screen locally without changing anyone else's draw. */
+    public function prepareNext(int $drawId): void
+    {
+        if ($this->drawId === $drawId) {
+            $this->dismissedDrawId = $drawId;
+        }
+        $this->poll();
     }
 
     public function clickCenter(): void
@@ -78,7 +90,7 @@ class Wheel extends Component
 
         // One full refresh per click: it picks up the brand-new draw (and animates it
         // for the clicker right away) or the new ready count.
-        $this->refresh();
+        $this->refresh($spun);
     }
 
     /**
@@ -97,6 +109,7 @@ class Wheel extends Component
 
     private function heartbeat(bool $resetReady = false): void
     {
+        Studio::syncGuests();
         DB::table('wheel_votes')->upsert(
             ['user_id' => auth()->id(), 'ready' => false, 'heartbeat_at' => now()],
             ['user_id'],
@@ -120,6 +133,7 @@ class Wheel extends Component
         $this->iAmReady     = $votes->where('id', auth()->id())->where('ready', true)->isNotEmpty();
         $this->presentUsers   = $votes->map(fn ($u) => [
             'name'    => $u->name,
+            'mine'    => $u->id === auth()->id(),
             'initials' => collect(explode(' ', $u->name))->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode(''),
             'picture' => $u->profile_picture,
             'ready'   => (bool) $u->ready,
@@ -127,14 +141,15 @@ class Wheel extends Component
         $this->presentUserIds = $votes->pluck('id')->all();
     }
 
-    private function refresh(): void
+    private function refresh(bool $justDrawn = false): void
     {
         $this->loadPresence();
 
         $now    = now();
-        $recent = WheelDraw::with('movie')->latest('drawn_at')->first();
+        $recent = WheelDraw::with('movie')->latest('drawn_at')->latest('id')->first();
 
         $active = $recent
+            && $recent->id !== $this->dismissedDrawId
             && $recent->movie
             && $recent->drawn_at
             && $recent->drawn_at->gt($now->copy()->subMinutes(self::RESULT_WINDOW_MIN));
@@ -147,6 +162,13 @@ class Wheel extends Component
         $drawnMovieId = $active ? $recent->movie_id : null;
 
         $items = $this->buildWatchlistItems($drawnMovieId);
+        // Keep the saved colours if somebody enters or leaves during the result window.
+        if ($active && !empty($recent->segments)) {
+            $colours = array_column($recent->segments, 'color', 'movie_id');
+            foreach ($items as $index => $item) {
+                $items[$index]['color'] = $colours[$item['movie_id']] ?? $item['color'];
+            }
+        }
         $this->watchlistList = $this->watchlistListFrom($items, $drawnMovieId);
 
         if ($active) {
@@ -162,7 +184,11 @@ class Wheel extends Component
             $this->drawId      = $recent->id;
             $this->targetAngle = $recent->target_angle !== null ? (float) $recent->target_angle : null;
 
-            $fresh = $recent->drawn_at->gt($now->copy()->subSeconds(self::SPIN_FRESH_SEC));
+            // New arrivals and polling clients join at the current point of the draw.
+            // The SQL timestamp has one-second precision, so don't skip the launch locally.
+            $elapsed = $justDrawn ? 0 : max(0, (int) $recent->drawn_at->diffInSeconds($now));
+            $fresh = $elapsed < self::SPIN_SECONDS;
+            $this->elapsedMs = $fresh ? $elapsed * 1000 : 0;
             $willAnimate = $fresh
                 && $this->targetAngle !== null
                 && $this->lastAnimatedDrawId !== $recent->id;
@@ -178,9 +204,10 @@ class Wheel extends Component
 
             if ($willAnimate) {
                 $this->lastAnimatedDrawId = $recent->id;
-                $this->dispatch('wheel-spin', targetAngle: $this->targetAngle, drawId: $recent->id);
+                $this->dispatch('wheel-spin', targetAngle: $this->targetAngle, drawId: $recent->id, elapsedMs: $this->elapsedMs);
             }
         } else {
+            $this->elapsedMs      = 0;
             $this->result         = null;
             $this->segments       = $this->computeLiveSegments($items);
             $this->drawId         = null;
@@ -235,8 +262,15 @@ class Wheel extends Component
      * flipped ready. Re-sync — refresh() reads the new counts and, for a fresh draw,
      * dispatches the spin animation to this browser.
      */
-    #[On('echo:wheel,.WheelSpun')]
-    #[On('echo:wheel,.WheelStateChanged')]
+    protected function getListeners(): array
+    {
+        // The isolated studio has no Echo socket, so it uses the regular polling fallback.
+        return Studio::active() ? [] : [
+            'echo:wheel,.WheelSpun' => 'onWheelChanged',
+            'echo:wheel,.WheelStateChanged' => 'onWheelChanged',
+        ];
+    }
+
     public function onWheelChanged(): void
     {
         $this->refresh();
@@ -269,6 +303,7 @@ class Wheel extends Component
     private function buildWatchlistItems(?int $includeMovieId = null): array
     {
         $watchlist = Movie::query()
+            ->whereNotIn('id', Studio::excludedMovieIds())
             ->where(function ($q) use ($includeMovieId) {
                 $q->where(fn ($q) => $q->where('status', 'watchlist')
                     ->when(!empty($this->presentUserIds), fn ($q) => $q->whereIn('added_by', $this->presentUserIds)));
@@ -304,6 +339,8 @@ class Wheel extends Component
             $items[] = [
                 'movie_id'  => $movie->id,
                 'title'     => $movie->title,
+                'slug'      => $movie->slug,
+                'poster'    => $movie->poster,
                 'user_name' => $movie->addedBy?->name ?? '?',
                 'weight'    => $weight,
                 'color'     => $this->palette[$colorIdx++ % count($this->palette)],
@@ -325,6 +362,8 @@ class Wheel extends Component
         return array_map(fn ($i) => [
             'movie_id'  => $i['movie_id'],
             'title'     => $i['title'],
+            'slug'      => $i['slug'],
+            'poster'    => $i['poster'],
             'user_name' => $i['user_name'],
             'color'     => $i['color'],
             'drawn'     => $i['movie_id'] === $drawnMovieId,
@@ -421,6 +460,14 @@ class Wheel extends Component
 
     public function render()
     {
-        return view('livewire.wheel');
+        $history = WheelDraw::query()->select(['id','movie_id','drawn_at'])
+            ->with('movie:id,title,poster,slug')->whereHas('movie')
+            ->latest('drawn_at')->latest('id')->limit(12)->get();
+
+        return view('livewire.wheel', [
+            'history' => $history,
+            'palette' => $this->palette,
+            'spinMs' => self::SPIN_SECONDS * 1000,
+        ]);
     }
 }

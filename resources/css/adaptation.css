@@ -1,0 +1,70 @@
+/* Adaptação — lua cheia, tinta sobre as montanhas e oito engastes de jade. */
+.ca-night,.ca-frame,.cw-hub .ca-seal{display:none}
+.cw-demo-adaptation{
+    background:radial-gradient(circle,#9af1dc 0 3px,#162f33 4px 11px,#f5c474 12px 13px,transparent 14px),
+        repeating-conic-gradient(from 18deg,#e9c179 0 9deg,#133335 9deg 45deg);
+}
+.cw[data-scene=adaptation]{
+    --p0:#17615e;--p1:#473657;--p2:#92552f;--p3:#203f60;--p4:#713956;
+    --p5:#286467;--p6:#604831;--p7:#363e64;--p8:#36705b;--p9:#763d39;
+    --ca-gold:#ffe0a1;
+}
+.cw[data-scene=adaptation] .cw-slice{fill:var(--tone);stroke:#fdde99;stroke-opacity:.65}
+.cw[data-scene=adaptation] .cw-stage{
+    background:radial-gradient(ellipse at 50% 52%,#90dbc1 0,#296465 43%,#153a43 60%,#0a1f29 83%,#081621);
+    border-color:#c9ad714d;
+}
+.cw[data-scene=adaptation] :is(.cw-stage,.cw-sky):before,
+.cw[data-scene=adaptation] .cw-stage:after,
+.cw[data-scene=adaptation] .cw-bulbs,
+.cw[data-scene=adaptation] .cw-hub svg:not(.ca-seal){display:none}
+.cw[data-scene=adaptation] .ca-night{
+    position:absolute;inset:0;display:block;overflow:hidden;z-index:-1;
+    pointer-events:none;animation:cm-in .42s var(--cm-ease);
+}
+.ca-night svg{position:absolute;inset:0;width:100%;height:100%}
+.ca-moon{
+    position:absolute;width:10%;left:8%;top:8%;aspect-ratio:1;border-radius:50%;
+    background:linear-gradient(157deg,#ffefbf 20%,#eebf73 65%,#f1b06b77);
+    box-shadow:0 0 16px #ffd08057,0 0 58px #ffac4770,0 0 85px 24px #f986471a;
+}
+.ca-moon:before,.ca-moon:after{content:"";position:absolute;inset:-24%;border:1px solid #ffdc9d52;border-radius:50%}
+.ca-moon:after{inset:-55%;border-color:#ffdc9d24}
+.cw[data-scene=adaptation] .cw-sky i{
+    clip-path:none;transform:rotate(45deg);width:calc(var(--size)*.29);height:calc(var(--size)*.29);
+    background:#ffdc94;box-shadow:0 0 6px #ffc667;animation:ca-rise 8s ease-in-out infinite;
+}
+.cw[data-scene=adaptation] #wheel-svg{
+    filter:drop-shadow(0 6px 0 #261e16) drop-shadow(0 12px 14px #000a0d99) drop-shadow(0 0 22px #88ffe445);
+}
+.cw[data-scene=adaptation] .ca-frame{
+    display:block;position:absolute;inset:0;z-index:1;width:100%;height:100%;
+    overflow:visible;pointer-events:none;
+}
+.ca-step{transform-origin:200px 200px}
+.ca-flash{opacity:0;filter:drop-shadow(0 0 6px #ffdc81) drop-shadow(0 0 9px #8fffea)}
+.cw[data-scene=adaptation].is-resolved .ca-flash{animation:ca-settle 1.8s ease-out both}
+.cw[data-scene=adaptation] .cw-needle{z-index:2}
+.cw[data-scene=adaptation] .cw-needle circle:first-of-type{fill:#183933;stroke:#fff3be}
+.cw[data-scene=adaptation] .cw-needle circle:last-of-type{fill:url(#ca-jade)}
+.cw[data-scene=adaptation] .cw-hub{
+    z-index:2;color:var(--ca-gold);border-color:#f4cd81;
+    background:radial-gradient(ellipse at 48% 0%,#265f59,#0e3032 53%,#09161e);
+    box-shadow:0 0 0 2px #604429,0 0 0 3px #d3a359,0 7px 17px #000a0da1,
+        inset 0 0 0 4px #102e2c,inset 0 0 0 5px #deb16988;
+}
+.cw[data-scene=adaptation] .cw-hub:hover:not(:disabled){
+    color:#fff6ca;box-shadow:0 0 0 3px #90632f,0 0 25px #74efcd99,inset 0 0 0 4px #103337,inset 0 0 0 5px #eaaf67;
+}
+.cw[data-scene=adaptation] .cw-hub .ca-seal{display:block;width:9cqw;height:9cqw;stroke-width:1.8}
+.cw[data-scene=adaptation] .cw-winner{background:#102c30;border-color:#e7bf78}
+.cw[data-scene=adaptation] .cw-winner small{color:#f2d18f}
+@keyframes ca-settle{from{opacity:1}to{opacity:0}}
+@keyframes ca-rise{
+    0%,100%{opacity:0;translate:0 16px}
+    36%{opacity:.9}
+    88%{opacity:0;translate:9px -39px}
+}
+@media (prefers-reduced-motion:reduce){
+    .cw[data-scene=adaptation] :is(.ca-night,.cw-sky i,.ca-flash){animation:none!important}
+}

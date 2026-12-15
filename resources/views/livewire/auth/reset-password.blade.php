@@ -69,7 +69,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
 }; ?>
 
 <div class="flex flex-col gap-6">
-    <x-auth-header :title="__('Redefinir senha')" :description="__('Por favor, insira sua nova senha abaixo')" />
+    <x-auth-header :title="__('Redefinir senha')" :description="__('Escolha sua nova senha e repita para confirmar.')" />
 
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />

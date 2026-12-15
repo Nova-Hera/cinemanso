@@ -11,6 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->prepend(\App\Http\Middleware\ProtectStudio::class);
+
         // The app runs behind Caddy (and Cloudflare), so trust X-Forwarded-* to generate https URLs.
         $middleware->trustProxies(at: '*');
     })

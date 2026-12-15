@@ -35,7 +35,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
 <div class="flex flex-col gap-6">
     <x-auth-header
         :title="__('Confirmar senha')"
-        :description="__('Esta é uma área segura do site. Por favor, confirme sua senha antes de continuar.')"
+        :description="__('Digite a senha da sua conta para continuar.')"
     />
 
     <!-- Session Status -->
@@ -53,6 +53,6 @@ new #[Layout('components.layouts.auth')] class extends Component {
             viewable
         />
 
-        <flux:button variant="primary" type="submit" class="w-full">{{ __('Confirm') }}</flux:button>
+        <flux:button variant="primary" type="submit" class="w-full">{{ __('Confirmar senha') }}</flux:button>
     </form>
 </div>

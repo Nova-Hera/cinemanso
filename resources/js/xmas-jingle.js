@@ -2,13 +2,17 @@
 // sintetizado com web audio, então não precisa de arquivo de som
 let ctx = null;
 
-function getContext() {
+export function getContext() {
     if (!ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) {
             return null;
         }
-        ctx = new AudioCtx();
+        try {
+            ctx = new AudioCtx();
+        } catch {
+            return null;
+        }
     }
     return ctx;
 }
@@ -54,12 +58,16 @@ export function playXmasJingle(volume = 0.35) {
         return;
     }
     if (ac.state === 'suspended') {
-        ac.resume();
+        ac.resume().catch(() => {});
     }
 
     const out = ac.createGain();
     out.gain.value = volume;
     out.connect(ac.destination);
+    const stop = () => {
+        out.gain.cancelScheduledValues(ac.currentTime);
+        out.gain.setTargetAtTime(0, ac.currentTime, .012);
+    };
 
     const noise = ac.createBuffer(1, ac.sampleRate * 0.2, ac.sampleRate);
     const data = noise.getChannelData(0);
@@ -83,16 +91,18 @@ export function playXmasJingle(volume = 0.35) {
     for (let s = ac.currentTime + 0.05; s < end; s += beat / 2) {
         shake(ac, out, noise, s);
     }
+    return stop;
 }
 
 // o navegador só libera som depois de uma interação; destrava no primeiro clique ou tecla
 function unlock() {
+    if (!document.querySelector('.cw')) return;
     const ac = getContext();
     if (ac && ac.state === 'suspended') {
-        ac.resume();
+        ac.resume().catch(() => {});
     }
 }
-document.addEventListener('pointerdown', unlock, { once: true });
-document.addEventListener('keydown', unlock, { once: true });
+document.addEventListener('pointerdown', unlock, { passive: true });
+document.addEventListener('keydown', unlock);
 
 window.playXmasJingle = playXmasJingle;

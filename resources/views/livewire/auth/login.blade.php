@@ -74,7 +74,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
 }; ?>
 
 <div class="flex flex-col gap-6">
-    <x-auth-header :title="__('Logar na sua conta')" :description="__('Insira seus e-mail e senha abaixo para logar')" />
+    <x-auth-header :title="__('Entrar')" :description="__('Use seu e-mail e senha para voltar à sessão.')" />
 
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
@@ -114,9 +114,16 @@ new #[Layout('components.layouts.auth')] class extends Component {
         <flux:checkbox wire:model="remember" :label="__('Lembre-se de mim')" />
 
         <div class="flex items-center justify-end">
-            <flux:button variant="primary" type="submit" class="w-full">{{ __('Logar') }}</flux:button>
+            <flux:button variant="primary" type="submit" class="w-full">{{ __('Entrar') }}</flux:button>
         </div>
     </form>
+
+    @if (\App\Support\Studio::active() && Route::has('studio.login'))
+        <form method="POST" action="{{ route('studio.login') }}" class="cm-entry__demo">
+            @csrf
+            <button type="submit">Entrar com a conta de demonstração</button>
+        </form>
+    @endif
 
     @if (Route::has('register'))
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-600 dark:text-zinc-400">

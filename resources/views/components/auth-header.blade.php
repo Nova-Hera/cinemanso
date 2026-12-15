@@ -1,9 +1,5 @@
-@props([
-    'title',
-    'description',
-])
-
-<div class="flex w-full flex-col text-center">
-    <flux:heading size="xl">{{ $title }}</flux:heading>
-    <flux:subheading>{{ $description }}</flux:subheading>
-</div>
+@props(['title', 'description'])
+<header class="cm-form-title">
+    <h1>{{ $title }}</h1>
+    <p>{{ $description }}</p>
+</header>

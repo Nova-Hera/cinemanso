@@ -40,7 +40,7 @@ new class extends Component {
 <section class="w-full">
     @include('partials.settings-heading')
 
-    <x-settings.layout :heading="__('Alterar senha')" :subheading="__('Certifique-se de que sua senha não seja de uma pessoa, mas de uma ideia')">
+    <x-settings.layout current="password" :heading="__('Alterar senha')" :subheading="__('Digite sua senha atual antes de escolher uma nova.')">
         <form wire:submit="updatePassword" class="mt-6 space-y-6">
             <flux:input
                 wire:model="current_password"

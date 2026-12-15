@@ -1,223 +1,379 @@
-<div class="flex flex-col items-center gap-6 pb-8"
+<div class="cw"
      x-data="{
+        historyOpen: false,
+        picker: false,
+        theme: localStorage.getItem('cinemanso.wheel.theme') || 'auto',
+        get scene() {
+            return ['cinema','christmas','orbit','adaptation'].includes(this.theme) ? this.theme : this.$root.dataset.season;
+        },
+        get sceneLabel() {
+            return { cinema: 'Cinema', christmas: 'Natal', orbit: 'Órbita', adaptation: 'Adaptação' }[this.scene];
+        },
+        choose(value) {
+            const previous = this.scene;
+            this.theme = value;
+            this.picker = false;
+            if (this.scene !== previous) {
+                this.stopSound?.();
+                this.initMusic();
+                this.syncCue();
+            }
+            this.$refs.themeToggle.focus();
+            localStorage.setItem('cinemanso.wheel.theme', value);
+        },
+        async centerClick() {
+            if (this.spinning) return;
+            if (this.showResult && this.$wire.drawId != null) {
+                const previousId = this.$wire.drawId;
+                await this.$wire.prepareNext(previousId);
+                if (this.$wire.drawId == null) {
+                    this.rotation = 0;
+                    this.showResult = false;
+                    this.historyOpen = false;
+                }
+                return;
+            }
+            await this.$wire.clickCenter();
+        },
+        labelAngle(mid, x, y) {
+            // Keep radial captions upright at the final angle, even after several spins.
+            const facing = ((mid + this.rotation) % 360 + 360) % 360;
+            const flip = facing > 180.01 && facing < 359.99 ? 180 : 0;
+            return 'rotate(' + (mid - 90 + flip) + ' ' + x + ' ' + y + ')';
+        },
         rotation: 0,
         spinning: false,
         showResult: false,
         animatedDrawId: null,
+        spinDuration: {{ $spinMs }},
+        stopSound: null,
+        spinTrack: null,
+        unlockMusic: null,
+        spinAudioTimer: null,
+        cuePlayed: false,
+        syncCue(spin) {
+            clearTimeout(this.spinAudioTimer);
+            if (this.muted || !this.spinning || this.cuePlayed || !window.cinemaEffects) return;
+            spin ??= this.$refs.disc?.getAnimations().find(a => a.id === 'wheel-spin');
+            if (!spin) return;
+            const cue = window.cinemaEffects.cueTime(this.scene, spin.effect.getTiming().duration);
+            const play = () => {
+                if (this.muted || this.cuePlayed || !this.$root.isConnected || spin.playState === 'idle') return;
+                const drift = (spin.currentTime || 0) - cue;
+                if (drift < -12 && spin.playState !== 'finished') {
+                    this.spinAudioTimer = setTimeout(play, -drift);
+                    return;
+                }
+                this.cuePlayed = true;
+                this.stopSound = window.cinemaEffects.flourish(this.scene, this.$root.dataset.sound, Math.max(0, drift));
+            };
+            this.spinAudioTimer = setTimeout(play, Math.max(0, cue - (spin.currentTime || 0)));
+        },
+        init() {
+            // Livewire updates these attributes on every draw. Read them only
+            // on mount so a poll cannot reset a running spin or its result.
+            const initial = this.$el.dataset;
+            this.rotation = Number(initial.rotation);
+            this.$wire.$watch('drawId', id => {
+                if (id) return;
+                this.showResult = false;
+                this.rotation = 0;
+                this.animatedDrawId = null;
+            });
+            this.showResult = initial.resolved === '1';
+            this.animatedDrawId = this.showResult ? Number(initial.draw) : null;
+            this.$nextTick(() => {
+                this.initMusic();
+                if (initial.draw && !this.showResult && initial.target) {
+                    this.spinTo({ drawId: Number(initial.draw), targetAngle: Number(initial.target), elapsedMs: Number(initial.elapsed) });
+                }
+            });
+        },
+        destroy() {
+            this.spinTrack?.stop();
+            clearTimeout(this.spinAudioTimer);
+            this.stopSound?.();
+            this.clearUnlock();
+            this.$refs.xmasMusic?.pause();
+        },
         spinTo(detail) {
             if (!detail || detail.targetAngle == null) return;
             // Dedup: the same draw can reach us from up to three sources
             // (local dispatch, websocket echo, poll fallback) — animate only once.
             if (detail.drawId != null && detail.drawId === this.animatedDrawId) return;
+            const wheel = this.$refs.disc;
+            if (!wheel) return;
             this.animatedDrawId = detail.drawId ?? this.animatedDrawId;
             this.showResult = false;
             this.spinning = true;
-            const angle   = detail.targetAngle;
-            const current = ((this.rotation % 360) + 360) % 360;
-            const target  = (((360 - angle) % 360) + 360) % 360;
-            const delta   = (((target - current) % 360) + 360) % 360;
-            this.rotation += (5 * 360) + delta;
-            setTimeout(() => {
-                // no natal o efeito sintetizado substitui o spin.mp3
-                if (@js(\App\Support\ChristmasTheme::active()) && window.playXmasJingle) {
-                    window.playXmasJingle();
-                    return;
-                }
-                const audio = new Audio(`{{ asset('storage/spin.mp3') }}`);
-                audio.play().catch(() => {});
-            }, 8000);
-            setTimeout(() => { this.showResult = true; this.spinning = false; }, 10000);
+            this.historyOpen = false;
+            const previous = wheel.getAnimations().find(a => a.id === 'wheel-spin');
+            let start = this.rotation;
+            if (previous) {
+                // A newer draw from another client takes over at the visible angle.
+                const matrix = new DOMMatrixReadOnly(getComputedStyle(wheel).transform);
+                start = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+                previous.cancel();
+            }
+            const delta = ((-detail.targetAngle - start) % 360 + 360) % 360;
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const distance = (reduced ? 0 : 12 * 360) + delta;
+            this.rotation = start + distance;
+
+            // Accelerate for 10%, then coast to a stop over 90%. Both curves
+            // meet at 2.5 times the mean speed, with zero speed at either end.
+            const rotate = degrees => 'rotate(' + degrees + 'deg)';
+            const spin = wheel.animate(reduced ? [
+                { opacity: 0.6 }, { opacity: 1 }
+            ] : [
+                { transform: rotate(start), easing: 'cubic-bezier(.333333,0,.666667,.333333)' },
+                { transform: rotate(start + distance / 8), offset: 0.1, easing: 'cubic-bezier(.333333,.857143,.666667,1)' },
+                { transform: rotate(this.rotation) },
+            ], { id: 'wheel-spin', duration: reduced ? 250 : this.spinDuration });
+            const elapsed = reduced ? 0 : Math.min(this.spinDuration - 1, Math.max(0, Number(detail.elapsedMs) || 0));
+            if (elapsed) spin.currentTime = elapsed;
+            if (!reduced) window.cinemaEffects?.adaptationMotion(spin, this.$refs.adaptRing, this.$refs.adaptLight);
+            this.spinTrack?.stop();
+            this.cuePlayed = false;
+            this.spinTrack = reduced ? null : window.cinemaEffects?.follow(
+                spin, this.$refs.needle, start, distance, this.$wire.segments,
+                () => this.muted || this.cuePlayed ? null : this.scene
+            );
+            spin.onfinish = () => {
+                if (detail.drawId != null && this.animatedDrawId !== detail.drawId) return;
+                this.spinning = false;
+                this.showResult = true;
+            };
+            this.stopSound?.();
+            this.syncCue(spin);
         },
         muted: localStorage.getItem('wheelMusicMuted') === '1',
-        musicReady: true,
+        clearUnlock() {
+            if (!this.unlockMusic) return;
+            document.removeEventListener('pointerdown', this.unlockMusic);
+            document.removeEventListener('keydown', this.unlockMusic);
+            this.unlockMusic = null;
+        },
         initMusic() {
+            this.clearUnlock();
+            this.spinTrack?.sync();
+            if (!this.muted && !this.spinning) window.cinemaEffects?.warmUp(this.scene);
+            if (!this.muted && this.scene === 'adaptation') window.cinemaEffects?.preload(this.$root.dataset.sound);
             const music = this.$refs.xmasMusic;
             if (!music) return;
             music.volume = 0.15;
             music.muted = this.muted;
-            // o navegador bloqueia som antes da primeira interação: tenta já e de novo no primeiro clique ou tecla
-            const start = () => { if (music.isConnected && !this.muted) music.play().catch(() => {}); };
-            music.play().catch(() => {
-                document.addEventListener('pointerdown', start, { once: true });
-                document.addEventListener('keydown', start, { once: true });
+            if (this.muted || this.scene !== 'christmas') {
+                music.pause();
+                return;
+            }
+            music.play().catch(error => {
+                if (error.name !== 'NotAllowedError' || !music.isConnected || this.muted || this.scene !== 'christmas') return;
+                this.clearUnlock();
+                this.unlockMusic = () => this.initMusic();
+                document.addEventListener('pointerdown', this.unlockMusic, { once: true });
+                document.addEventListener('keydown', this.unlockMusic, { once: true });
             });
         },
         toggleMute() {
             this.muted = !this.muted;
+            if (this.muted) this.stopSound?.();
+            this.initMusic();
+            this.syncCue();
             localStorage.setItem('wheelMusicMuted', this.muted ? '1' : '0');
-            const music = this.$refs.xmasMusic;
-            if (!music) return;
-            music.muted = this.muted;
-            if (!this.muted) music.play().catch(() => {});
         }
      }"
-     x-init="rotation = @js($initRotation); showResult = @js($initShowResult); animatedDrawId = @js($initShowResult ? $drawId : null); initMusic();"
+     :class="{ 'is-spinning': spinning, 'is-resolved': showResult }"
+     :data-scene="scene"
+     data-season="{{ \App\Support\ChristmasTheme::active() ? 'christmas' : 'cinema' }}"
+     data-elapsed="{{ $elapsedMs }}"
+     data-target="{{ $targetAngle }}"
+     data-sound="{{ \App\Support\Studio::active() && is_file(storage_path('app/studio/audio/spin.mp3'))
+         ? route('studio.spin')
+         : (is_file(public_path('storage/spin.mp3')) ? asset('storage/spin.mp3') : '') }}"
+     data-rotation="{{ $initRotation }}"
+     data-resolved="{{ $initShowResult ? 1 : 0 }}"
+     data-draw="{{ $drawId }}"
      @wheel-spin.window="spinTo($event.detail)"
      wire:poll.3000ms.keep-alive="poll">
 
-    @christmas
-    {{-- música de natal em volume baixo; o arquivo fica no storage público, como o spin.mp3 --}}
-    <audio x-ref="xmasMusic" src="{{ asset('storage/caramelldansen-christmas.mp3') }}" loop preload="auto"
-           x-on:error="musicReady = false" wire:ignore></audio>
-    @endchristmas
-
-    <div class="w-full flex items-center justify-between">
-        <div class="flex items-center gap-2">
-            <h1 class="text-2xl font-bold tracking-tight">Roleta de Filmes</h1>
-            @christmas
-            <button type="button" x-show="musicReady" x-cloak x-on:click="toggleMute()"
-                    x-bind:aria-pressed="muted.toString()"
-                    x-bind:aria-label="muted ? 'Ligar a música' : 'Silenciar a música'"
-                    x-bind:title="muted ? 'Ligar a música' : 'Silenciar a música'"
-                    class="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
-                <svg x-show="!muted" class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
-                </svg>
-                <svg x-show="muted" class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
-                </svg>
-            </button>
-            @endchristmas
+    @if (is_file(public_path('storage/caramelldansen-christmas.mp3')))
+        <audio x-ref="xmasMusic" src="{{ asset('storage/caramelldansen-christmas.mp3') }}" loop preload="none" wire:ignore></audio>
+    @endif
+    @php
+        // Draws saved with a previous palette still get matching swatches in the queue.
+        $swatches = array_flip($palette);
+        foreach ($segments as $index => $sector) {
+            $swatches[$sector['color']] ??= $index % count($palette);
+        }
+        $remaining = count($watchlistList) - (int) collect($watchlistList)->contains('drawn', true);
+        $canSpin = $presentCount >= 2 && $readyCount + (int)!$iAmReady >= $presentCount;
+    @endphp
+    <div class="cw-title">
+        <div>
+            <h1>Roleta de filmes</h1>
+            <p>Uma escolha em grupo para a sessão de hoje.</p>
         </div>
-        <div class="flex flex-col items-end gap-1.5">
-            <span class="text-sm" style="color:{{ $readyCount >= $presentCount && $presentCount >= 2 ? 'rgb(23,221,98)' : 'rgb(161,161,170)' }}">
-                {{ $readyCount }}/{{ $presentCount }} prontos
-            </span>
-            @if (!empty($presentUsers))
-                <div class="flex items-center gap-1.5">
-                    @foreach ($presentUsers as $u)
-                        <div title="{{ $u['name'] }}"
-                             class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ring-2 @if($u['ready']) ring-green-500 @else ring-zinc-600 @endif"
-                             style="background:rgb(39,39,42); color:#fff;">
-                            <img src="{{ asset('storage/' . ($u['picture'] ?: 'default-profile.png')) }}"
-                                 alt="{{ $u['name'] }}"
-                                 class="w-full h-full rounded-full object-cover" />
-                        </div>
-                    @endforeach
-                </div>
-            @endif
+        <div class="cw-actions" wire:ignore>
+            <x-wheel.themes/>
+            <button type="button" class="cw-action" @click="toggleMute()" :aria-label="muted ? 'Ativar som' : 'Silenciar som'" :title="muted ? 'Ativar som' : 'Silenciar som'">
+                <span x-show="muted" x-cloak><x-cm-icon name="mute"/></span>
+                <span x-show="!muted"><x-cm-icon name="sound"/></span>
+            </button>
+            <button type="button" class="cw-action" aria-label="Como funciona" @click="$refs.help.showModal()"><x-cm-icon name="help"/><span class="cw-action-label">Como funciona</span></button>
         </div>
     </div>
 
-    @if (empty($segments))
-        <div class="flex flex-col items-center justify-center py-24 gap-3 text-zinc-400">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <p class="text-lg">Nenhum filme na watchlist ainda.</p>
-        </div>
-    @else
-        <div class="flex flex-col items-center gap-4 w-full max-w-lg">
+    <dialog wire:ignore class="cw-help" x-ref="help" aria-labelledby="wheel-help-title" @click.self="$refs.help.close()">
+        <article>
+            <form method="dialog"><button class="cw-action" aria-label="Fechar"><x-cm-icon name="close"/></button></form>
+            <h2 id="wheel-help-title">Como funciona</h2>
+            <h3>Escolha seus filmes</h3>
+            <p>Adicione filmes à lista “Para assistir”. Só entram no sorteio as indicações de quem está na roleta.</p>
+            <h3>Reúna o grupo</h3>
+            <p>São necessárias pelo menos duas pessoas. Clique no centro para confirmar. Quando a última pessoa confirmar, a roleta gira.</p>
+            <h3>Confira o resultado</h3>
+            <p>O filme escolhido passa para “Assistindo”. Toque em “Próxima” para montar o disco com os filmes restantes. Quem ficou sem ganhar recebe mais chances nos próximos giros.</p>
+        </article>
+    </dialog>
 
-            <svg id="wheel-svg" viewBox="0 0 400 400"
-                 style="width:100%; max-width:500px; display:block; filter:drop-shadow(0 4px 24px rgba(0,0,0,0.4));">
-
-                <g id="wheel-group"
-                   :style="`transform-origin:200px 200px; transform:rotate(${rotation}deg); transition:${spinning ? 'transform 10s cubic-bezier(0.17,0.67,0.12,0.99)' : 'none'};`">
-                    @foreach ($segments as $seg)
-                        <path d="{{ $seg['path'] }}"
-                              fill="{{ $seg['color'] }}"
-                              stroke="rgba(0,0,0,0.25)"
-                              stroke-width="1.5" />
-                        @if ($seg['showText'])
-                            <text text-anchor="middle"
-                                  font-size="{{ $seg['fontSize'] }}"
-                                  font-weight="600"
-                                  fill="rgba(255,255,255,0.95)"
-                                  transform="rotate({{ $seg['centerAngle'] - 90 }}, {{ $seg['textX'] }}, {{ $seg['textY'] }})"
-                                  style="pointer-events:none; font-family:system-ui,sans-serif;">
-                                @if (count($seg['titleLines']) === 2)
-                                    <tspan x="{{ $seg['textX'] }}" y="{{ round($seg['textY'] - $seg['fontSize'] * 0.65, 2) }}">{{ $seg['titleLines'][0] }}</tspan>
-                                    <tspan x="{{ $seg['textX'] }}" y="{{ round($seg['textY'] + $seg['fontSize'] * 0.65, 2) }}">{{ $seg['titleLines'][1] }}</tspan>
-                                @else
-                                    <tspan x="{{ $seg['textX'] }}" y="{{ $seg['textY'] }}">{{ $seg['titleLines'][0] }}</tspan>
-                                @endif
-                            </text>
-                        @endif
-                    @endforeach
-
-                    <circle cx="200" cy="200" r="180"
-                            fill="none"
-                            stroke="rgba(255,255,255,0.08)"
-                            stroke-width="2" />
-                </g>
-
-                <polygon points="193,3 207,3 200,24"
-                         fill="rgb(23,221,98)"
-                         filter="drop-shadow(0 2px 4px rgba(0,0,0,0.6))" />
-
-                <circle cx="200" cy="200" r="65"
-                        fill="rgb(23,221,98)"
-                        stroke="rgba(0,0,0,0.15)"
-                        stroke-width="2"
-                        class="cursor-pointer"
-                        wire:click="clickCenter" />
-
-                <text x="200" y="193"
-                      text-anchor="middle"
-                      dominant-baseline="middle"
-                      font-size="22"
-                      font-weight="700"
-                      fill="#18181b"
-                      style="pointer-events:none; font-family:system-ui,sans-serif;">
-                      {{ $readyCount }}/{{ $presentCount > 2 ? $presentCount : '2'}}
-                </text>
-
-                <text x="200" y="218"
-                      text-anchor="middle"
-                      dominant-baseline="middle"
-                      font-size="11"
-                      fill="rgba(0,0,0,0.6)"
-                      style="pointer-events:none; font-family:system-ui,sans-serif;">
-                    {{ $iAmReady ? 'pronto' : 'clique' }}
-                </text>
-            </svg>
-
-            @if ($result)
-                <div x-show="showResult"
-                     x-transition:enter="transition ease-out duration-500"
-                     x-transition:enter-start="opacity-0 translate-y-4"
-                     x-transition:enter-end="opacity-100 translate-y-0"
-                     class="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-xl">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mb-3">Filme sorteado</p>
-                    <a href="{{ route('movies.show', $result['slug']) }}"
-                       wire:navigate
-                       class="flex items-center gap-4 group">
-                        @if ($result['poster'])
-                            <img src="{{ asset('storage/' . $result['poster']) }}"
-                                 alt="{{ $result['title'] }}"
-                                 class="w-16 rounded-lg object-cover flex-shrink-0"
-                                 style="aspect-ratio:2/3;" />
-                        @else
-                            <div class="w-16 rounded-lg bg-zinc-800 flex-shrink-0" style="aspect-ratio:2/3;"></div>
-                        @endif
-                        <div>
-                            <h2 class="text-lg font-bold group-hover:underline" style="color:rgb(23,221,98)">
-                                {{ $result['title'] }}
-                            </h2>
-                            <p class="text-sm text-zinc-400 mt-0.5">Ver filme →</p>
-                        </div>
-                    </a>
-                </div>
-            @endif
-
-            <div class="w-full mt-2">
-                <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mb-2">Filmes na watchlist</p>
-                <div class="flex flex-col gap-1">
-                    @foreach ($watchlistList as $item)
-                        {{-- The drawn movie leaves the list exactly when the result card
-                             appears — same Alpine state, so there is no separate delay. --}}
-                        <div wire:key="wl-{{ $item['movie_id'] }}-{{ $item['drawn'] ? 'd' : 'n' }}"
-                             class="flex items-center gap-2 text-sm"
-                             @if ($item['drawn']) x-show="!showResult" x-transition:leave="transition ease-in duration-300" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" @endif>
-                            <span style="width:0.75rem; height:0.75rem; border-radius:2px; flex-shrink:0; background:{{ $item['color'] }};"></span>
-                            <span class="truncate text-zinc-700 dark:text-zinc-300">{{ $item['title'] }}</span>
-                            <span class="ml-auto text-zinc-400 text-xs flex-shrink-0">{{ $item['user_name'] }}</span>
-                        </div>
-                    @endforeach
-                </div>
+    <div class="cw-grid">
+        <section class="cw-stage" aria-label="Sorteio">
+            <x-wheel.scenes/>
+            <x-wheel.moonlight/>
+            <div wire:ignore class="cw-sky" aria-hidden="true">
+                @for ($i = 0; $i < 34; $i++)
+                    <i style="left:{{ ($i*73+13)%97 }}%;top:{{ ($i*31+9)%96 }}%;--size:{{ ($i%4)*3+4 }}px;animation-delay:-{{ $i%7 }}s"></i>
+                @endfor
             </div>
 
-        </div>
-    @endif
+            @if (!empty($segments))
+                <div class="cw-machine">
+                    <svg viewBox="0 0 400 400" id="wheel-svg" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="cw-metal" x1=".2" x2=".75" y1="0" y2="1">
+                                <stop stop-color="#ffdfa0"/><stop offset=".22" stop-color="#a65328"/><stop offset=".46" stop-color="#ffdd96"/>
+                                <stop offset=".73" stop-color="#8d4326"/><stop offset=".93" stop-color="#edac5a"/><stop offset="1" stop-color="#ffdeaa"/>
+                            </linearGradient>
+                            <radialGradient id="cw-depth">
+                                <stop offset=".32" stop-color="#150b1d" stop-opacity=".58"/><stop offset=".52" stop-color="#250820" stop-opacity=".04"/>
+                                <stop offset=".9" stop-color="#ffc8a7" stop-opacity=".08"/><stop offset="1" stop-color="#120114" stop-opacity=".35"/>
+                            </radialGradient>
+                        </defs>
+                        <circle cx="200" cy="200" r="198" fill="url(#cw-metal)"/>
+                        <circle cx="200" cy="200" r="195" fill="#421f28" stroke="#230e17" stroke-width="2"/>
+                        <circle cx="200" cy="200" r="193" fill="none" stroke="#99502e"/>
+                        <circle cx="200" cy="200" r="181" fill="#271621" stroke="url(#cw-metal)" stroke-width="3"/>
+                        <g id="wheel-group" x-ref="disc" wire:ignore.self style="transform-origin:200px 200px" :style="{ transform: 'rotate(' + rotation + 'deg)' }">
+                            @foreach ($segments as $seg)
+                                <path class="cw-slice cw-tone-{{ $swatches[$seg['color']] }}" d="{{ $seg['path'] }}" fill="{{ $seg['color'] }}" stroke="#ffddae" stroke-opacity=".52" stroke-width=".9"/>
+                            @endforeach
+                            <circle cx="200" cy="200" r="180" fill="url(#cw-depth)"/>
+                            @foreach ($segments as $seg)
+                                @if ($seg['showText'])
+                                    <text text-anchor="middle" font-size="{{ $seg['fontSize']+1 }}" font-weight="700" fill="#fff9ee"
+                                        wire:key="label-{{ $seg['movie_id'] }}-{{ $seg['centerAngle'] }}" x-bind:transform="labelAngle({{ $seg['centerAngle'] }}, {{ $seg['textX'] }}, {{ $seg['textY'] }})">
+                                        @foreach ($seg['titleLines'] as $line)
+                                            <tspan x="{{ $seg['textX'] }}" y="{{ $seg['textY'] + 4 + ($loop->index - ($loop->count - 1) / 2) * 13 }}">{{ $line }}</tspan>
+                                        @endforeach
+                                    </text>
+                                @endif
+                            @endforeach
+                        </g>
+                        <circle cx="200" cy="200" r="179" fill="none" stroke="#ffdda0" stroke-opacity=".7"/>
+                        <g class="cw-bulbs">
+                            @for($b=0; $b<48; $b++)
+                                <circle cx="200" cy="12" r="2.45" transform="rotate({{ $b*7.5 }} 200 200)"/>
+                            @endfor
+                        </g>
+                    </svg>
+                    <x-wheel.adaptation/>
+                    <svg class="cw-needle" x-ref="needle" viewBox="0 0 48 64" aria-hidden="true">
+                        <path d="M24 60C18 46 4 29 4 20a20 18 0 1 1 40 0C44 30 30 46 24 60Z" fill="url(#cw-metal)" stroke="#ffddab" stroke-width="2"/>
+                        <path d="M24 54V11H9Q7 20 12 30Z" fill="#ffe1a1"/>
+                        <circle cx="24" cy="20" r="11" fill="#572233" stroke="#ffdf9c" stroke-width="2"/>
+                        <circle cx="24" cy="20" r="6" fill="#ff9461"/>
+                    </svg>
+                    <button type="button" class="cw-hub" x-on:click="centerClick()" :disabled="spinning || {{ $remaining === 0 ? 'true' : 'false' }}" wire:loading.attr="disabled" wire:target="clickCenter,prepareNext">
+                        <x-cm-icon name="shuffle"/>
+                        <svg class="ca-seal" viewBox="0 0 48 48" fill="none" stroke="currentColor" aria-hidden="true">
+                            <circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="4"/>
+                            @for($i = 0; $i < 8; $i++)
+                                <g transform="rotate({{ 45*$i }} 24 24)">
+                                    <path d="M24 20V7"/><circle cx="24" cy="5" r="2.5" fill="currentColor"/>
+                                </g>
+                            @endfor
+                        </svg>
+                        <span x-show="!spinning && (!showResult || !$wire.drawId)">{{ $remaining === 0 ? 'Fim' : ($canSpin ? 'Girar' : ($iAmReady ? 'Pronto' : 'Confirmar')) }}</span>
+                        <span x-show="!spinning && showResult && $wire.drawId" x-cloak>{{ $remaining === 0 ? 'Fim' : 'Próxima' }}</span>
+                        <span x-show="spinning" x-cloak>Girando</span>
+                    </button>
+                </div>
+            @else
+                <div class="cw-no-films">
+                    <x-cm-icon name="wheel"/>
+                    <h2>O primeiro filme é seu</h2>
+                    <p>Adicione uma indicação para começar a sessão.</p>
+                    <button class="cm-add" onclick="Livewire.dispatch('open-new-movie')">Adicionar filme</button>
+                </div>
+            @endif
+            <div class="cw-foot" aria-live="polite">
+                @if ($result)
+                    <a class="cw-winner" x-show="showResult" x-cloak x-transition.opacity.duration.300ms wire:navigate href="{{ route('movies.show', $result['slug']) }}">
+                        <x-film-art :movie="$result" alt=""/><span><small>Filme sorteado</small><strong>{{ $result['title'] }}</strong></span>
+                        <x-cm-icon name="next"/>
+                    </a>
+                @endif
+                <div class="cw-presence">
+                    <div class="cw-people">
+                        @foreach($presentUsers as $u)
+                            <span class="cw-person" title="{{ $u['name'] }}{{ $u['ready'] ? ' · pronto' : '' }}">
+                                <x-cm-avatar :user="$u"/>
+                                @if($u['ready'])<x-cm-icon name="check"/>@endif
+                            </span>
+                        @endforeach
+                    </div>
+                    <span x-show="!spinning">{{ $presentCount < 2 ? 'Aguardando companhia' : "$readyCount de $presentCount prontos" }}</span>
+                    <span x-show="spinning" x-cloak>Sorteando…</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="cw-rail">
+            <div class="cw-tabs">
+                <button @click="historyOpen=false" :aria-pressed="!historyOpen">
+                    Na roleta <span x-text="{{ $remaining }} + (showResult ? 0 : {{ count($watchlistList) - $remaining }})">{{ count($watchlistList) }}</span>
+                </button>
+                <button @click="historyOpen=true" :aria-pressed="historyOpen"><x-cm-icon name="history"/> Histórico</button>
+            </div>
+            <div class="cw-queue" x-show="!historyOpen">
+                @foreach($watchlistList as $item)
+                    <a class="cw-row" wire:key="film-{{ $item['movie_id'] }}-{{ (int)$item['drawn'] }}" href="{{ route('movies.show',$item['slug']) }}" wire:navigate
+                       @if($item['drawn']) x-show="!showResult" @endif>
+                        <i class="cw-tone-{{ $swatches[$item['color']] ?? ($loop->index % count($palette)) }}" style="--film-color:{{ $item['color'] }}"></i>
+                        <x-film-art :movie="$item" class="cw-poster" alt=""/>
+                        <span><strong>{{ $item['title'] }}</strong><small>{{ $item['user_name'] }}</small></span>
+                        <x-cm-icon name="next"/>
+                    </a>
+                @endforeach
+                @if (!$remaining)
+                    <p class="cw-note" @if($result) x-show="showResult" @endif>Fila vazia. Inclua um filme em “Para assistir” para o próximo giro.</p>
+                @endif
+            </div>
+            <div class="cw-queue" x-cloak x-show="historyOpen">
+                @foreach($history as $draw)
+                    <a class="cw-row" href="{{ route('movies.show',$draw->movie->slug) }}" wire:navigate wire:key="history-{{ $draw->id }}-{{ (int)($draw->id === $drawId) }}"
+                        @if($draw->id === $drawId) x-show="showResult" @endif>
+                        <x-film-art :movie="$draw->movie" class="cw-poster" alt=""/>
+                        <span><strong>{{ $draw->movie->title }}</strong><small>{{ $draw->drawn_at->timezone('America/Sao_Paulo')->format('d/m/Y · H:i') }}</small></span>
+                        <x-cm-icon name="next"/>
+                    </a>
+                @endforeach
+                @if ($history->isEmpty() || ($history->count() === 1 && $drawId))
+                    <p class="cw-note" x-show="!showResult || !$wire.drawId">Os últimos sorteios vão aparecer aqui.</p>
+                @endif
+            </div>
+            <button type="button" class="cw-add" onclick="Livewire.dispatch('open-new-movie')"><x-cm-icon name="plus"/> Adicionar filme</button>
+        </section>
+    </div>
 </div>

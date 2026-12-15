@@ -23,7 +23,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
 }; ?>
 
 <div class="flex flex-col gap-6">
-    <x-auth-header :title="__('Forgot password')" :description="__('Insira seu email para receber um link de redefinição de senha')" />
+    <x-auth-header :title="__('Recuperar acesso')" :description="__('Enviaremos um link para o e-mail da sua conta.')" />
 
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
@@ -39,11 +39,11 @@ new #[Layout('components.layouts.auth')] class extends Component {
             placeholder="email@exemplo.com"
         />
 
-        <flux:button variant="primary" type="submit" class="w-full">{{ __('Enviar link de redefinição de senha') }}</flux:button>
+        <flux:button variant="primary" type="submit" class="w-full">{{ __('Enviar link') }}</flux:button>
     </form>
 
     <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-400">
-        <span>{{ __('Ou, volte para') }}</span>
-        <flux:link :href="route('login')" wire:navigate>{{ __('fazer login') }}</flux:link>
+        <span>{{ __('Lembrou a senha?') }}</span>
+        <flux:link :href="route('login')" wire:navigate>{{ __('Entrar') }}</flux:link>
     </div>
 </div>

@@ -6,7 +6,7 @@
 <meta property="og:image" content="{{ asset('images/discord-cover_1200.jpeg') }}">
 <meta property="og:url" content="{{ url()->current() }}">
 
-<meta name="theme-color" content="#5865F2">
+<meta name="theme-color" content="#110f16">
 
 <title>{{ $title ?? config('app.name') }}</title>
 
@@ -15,10 +15,20 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
 <link rel="preconnect" href="https://fonts.bunny.net">
-<link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
+<link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700" rel="stylesheet" />
 @christmas
 <link href="https://fonts.bunny.net/css?family=pixelify-sans:500,700" rel="stylesheet" />
 @endchristmas
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
+<script>
+    // Choose our opening theme once. Later, "system" leaves flux.appearance unset.
+    if (!localStorage.getItem('cinemanso.theme.initialized')) {
+        if (!localStorage.getItem('flux.appearance')) localStorage.setItem('flux.appearance', 'dark');
+        localStorage.setItem('cinemanso.theme.initialized', '1');
+    }
+</script>
+@if(\App\Support\Studio::active())
+    <meta name="cinemanso-studio" content="local">
+@endif
 @fluxAppearance

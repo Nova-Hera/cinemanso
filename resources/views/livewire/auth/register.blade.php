@@ -50,7 +50,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
 }; ?>
 
 <div class="flex flex-col gap-6">
-    <x-auth-header :title="__('Crie uma conta')" :description="__('Insira seus dados abaixo para criar sua conta')" />
+    <x-auth-header :title="__('Crie uma conta')" :description="__('Monte sua lista e escolha o próximo filme com os amigos.')" />
 
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
@@ -108,6 +108,6 @@ new #[Layout('components.layouts.auth')] class extends Component {
 
     <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-600 dark:text-zinc-400">
         <span>Já tem uma conta?</span>
-        <flux:link :href="route('login')" wire:navigate>Logar</flux:link>
+        <flux:link :href="route('login')" wire:navigate>Entrar</flux:link>
     </div>
 </div>

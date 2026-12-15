@@ -34,6 +34,7 @@ new class extends Component {
     public function openModal(): void
     {
         if (!auth()->check()) return;
+        $this->resetValidation();
         $this->open = true;
         $this->reset(['title', 'director', 'releaseDate', 'watchedAt', 'description', 'poster',
                       'genres', 'searchResults', 'posterUrl', 'streamings', 'imdb_id']);
@@ -46,7 +47,7 @@ new class extends Component {
 
         $tmdb = app(Tmdb::class);
         if (!$tmdb->configured()) {
-            $this->addError('title', 'Chave da API TMDB não configurada.');
+            $this->addError('title', 'Busca externa indisponível. Preencha os dados manualmente.');
             return;
         }
         if (trim($this->title) === '') {
@@ -97,7 +98,7 @@ new class extends Component {
             'imdb_id'     => 'nullable|string|max:255', // CORRIGIDO AQUI!
         ]);
 
-        $base = Str::slug($this->title);
+        $base = Str::slug($this->title) ?: 'filme';
         $slug = $base;
         $i = 1;
         while (Movie::where('slug', $slug)->exists()) {
@@ -155,7 +156,7 @@ new class extends Component {
 
 <div>
     @if ($open)
-    <div class="fixed inset-0 z-50 flex items-start justify-center pt-6 px-4" @keydown.escape.window="$wire.close()">
+    <div class="cine-modal fixed inset-0 flex items-start justify-center" x-data x-trap.inert.noscroll="true" role="dialog" aria-modal="true" aria-label="Novo filme" @keydown.escape.window="$wire.close()">
         <div class="absolute inset-0 bg-black/60" wire:click="close"></div>
 
         <div
@@ -164,14 +165,14 @@ new class extends Component {
             <div
                 class="flex items-center justify-between px-5 py-3 border-b border-zinc-200 dark:border-zinc-700 flex-shrink-0">
                 <div class="flex items-center gap-2.5">
-                    <h2 class="text-base font-semibold">Novo Filme</h2>
+                    <h2 class="text-base font-semibold">Novo filme</h2>
                     <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"
                         title="API do TMDB é usada pra pesquisa"
                         class="opacity-60 hover:opacity-100 transition-opacity">
                         <img src="{{ asset('images/tmdb.svg') }}" alt="TMDB" style="height:14px; width:auto;" />
                     </a>
                 </div>
-                <flux:button size="sm" icon="x-mark" variant="ghost" inset wire:click="close" />
+                <flux:button size="sm" icon="x-mark" aria-label="Fechar" variant="ghost" inset wire:click="close" />
             </div>
 
             <form wire:submit="save" class="px-5 py-3 flex flex-col gap-3 overflow-y-auto [scrollbar-width:thin]">
@@ -179,8 +180,8 @@ new class extends Component {
                 <div class="relative">
                     <flux:label>Título</flux:label>
                     <div class="flex items-center gap-1 mt-1">
-                        <flux:input wire:model="title" placeholder="Nome do filme" required autofocus class="flex-1" />
-                        <flux:button type="button" wire:click="searchTmdb" size="sm" icon="magnifying-glass"
+                        <flux:input wire:model="title" aria-label="Título" placeholder="Nome do filme" required autofocus class="flex-1" />
+                        <flux:button type="button" wire:click="searchTmdb" title="Buscar no TMDB" aria-label="Buscar no TMDB" size="sm" icon="magnifying-glass"
                             variant="ghost" inset wire:loading.attr="disabled" wire:target="searchTmdb" />
                     </div>
 
@@ -192,7 +193,7 @@ new class extends Component {
                         <div
                             class="flex items-center justify-between px-3 py-1.5 bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
                             <span class="text-xs text-zinc-500">Selecione o filme correto</span>
-                            <button type="button" wire:click="dismissSearch"
+                            <button type="button" aria-label="Fechar resultados" wire:click="dismissSearch"
                                 class="text-xs text-zinc-400 hover:text-zinc-600">✕</button>
                         </div>
                         @foreach ($searchResults as $r)
@@ -230,9 +231,9 @@ new class extends Component {
                     <flux:input type="date" wire:model="watchedAt" label="Assistido em" />
                     <div>
                         <flux:label>Status</flux:label>
-                        <select wire:model="status"
-                            class="mt-1 h-10 w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-3 text-sm text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-green-500">
-                            <option value="watchlist">Watchlist</option>
+                        <select wire:model="status" aria-label="Status"
+                            class="mt-1 h-10 w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-3 text-sm text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[var(--cm-accent)]">
+                            <option value="watchlist">Para assistir</option>
                             <option value="watching">Assistindo</option>
                             <option value="watched">Visto</option>
                         </select>
@@ -249,8 +250,6 @@ new class extends Component {
                             <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium border
                                                  border-zinc-300 dark:border-zinc-600
                                                  text-zinc-600 dark:text-zinc-300
-                                                 peer-checked:border-green-500 peer-checked:bg-green-500/10
-                                                 peer-checked:text-green-600 dark:peer-checked:text-green-400
                                                  transition-colors">{{ $g }}</span>
                         </label>
                         @endforeach
@@ -290,7 +289,7 @@ new class extends Component {
 
                 {{-- Poster --}}
                 <div>
-                    <flux:label>Poster</flux:label>
+                    <flux:label>Pôster</flux:label>
                     @if ($posterUrl && !$poster)
                     <div class="mt-1 mb-2 flex items-center gap-3">
                         <img src="{{ $posterUrl }}" alt="Preview" class="w-12 rounded object-cover flex-shrink-0"
@@ -298,7 +297,7 @@ new class extends Component {
                         <span class="text-xs text-zinc-400">Imagem do TMDB</span>
                     </div>
                     @endif
-                    <input type="file" wire:model="poster" accept="image/*" class="mt-1 w-full text-sm text-zinc-600 dark:text-zinc-400
+                    <input type="file" aria-label="Pôster do filme" wire:model="poster" accept="image/*" class="mt-1 w-full text-sm text-zinc-600 dark:text-zinc-400
                                       file:mr-3 file:rounded-md file:border-0
                                       file:bg-zinc-100 dark:file:bg-zinc-700
                                       file:px-3 file:py-1.5 file:text-sm file:font-medium
@@ -310,8 +309,8 @@ new class extends Component {
                 </div>
 
                 <div class="flex mt-1">
-                    <flux:button type="submit" class="flex-1" style="background:rgb(0,123,24);color:#fff;border:none">
-                        Adicionar Filme
+                    <flux:button type="submit" class="flex-1" style="background:#ff805b;color:#231413;border:none">
+                        Adicionar filme
                     </flux:button>
                 </div>
 

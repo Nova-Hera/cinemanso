@@ -1,69 +1,71 @@
-<x-layouts.app :title="__('Filmes')">
-    <div class="flex flex-col gap-6">
-
-        <div class="flex items-center justify-between">
-            <h1 class="text-2xl font-bold tracking-tight">Filmes</h1>
-            <form method="GET" action="{{ route('movies.index') }}" class="flex items-center gap-2">
-                <select name="status" onchange="this.form.submit()"
-                        class="filter-select">
-                    <option value="" @selected(!$currentStatus)>Todos</option>
-                    <option value="watchlist" @selected($currentStatus === 'watchlist')>Watchlist</option>
-                    <option value="watching"  @selected($currentStatus === 'watching')>Assistindo</option>
-                    <option value="watched"   @selected($currentStatus === 'watched')>Visto</option>
-                </select>
-                <select name="genre" onchange="this.form.submit()"
-                        class="filter-select">
-                    <option value="" @selected(!$currentGenre)>Todos os gêneros</option>
-                    @foreach (\App\Models\Movie::GENRES as $g)
-                        <option value="{{ $g }}" @selected($currentGenre === $g)>{{ $g }}</option>
-                    @endforeach
-                </select>
-                <select name="sort" onchange="this.form.submit()"
-                        class="filter-select">
-                    <option value="title"   @selected($currentSort === 'title')>Alfabético</option>
-                    <option value="media"   @selected($currentSort === 'media')>Média</option>
-                    <option value="mediana" @selected($currentSort === 'mediana')>Mediana</option>
-                    <option value="moda"    @selected($currentSort === 'moda')>Moda</option>
-                </select>
-            </form>
+<x-layouts.app title="Filmes">
+    @php
+        $tabs = ['' => 'Todos', 'watchlist' => 'Para assistir', 'watching' => 'Assistindo', 'watched' => 'Vistos'];
+        $sorts = ['title' => 'Título (A–Z)', 'media' => 'Média', 'mediana' => 'Mediana', 'moda' => 'Moda'];
+        $genres = ['' => 'Todos os gêneros', ...array_combine(\App\Models\Movie::GENRES, \App\Models\Movie::GENRES)];
+        $currentStatus = is_string($currentStatus) && isset($tabs[$currentStatus]) ? $currentStatus : '';
+        $currentGenre = is_string($currentGenre) && isset($genres[$currentGenre]) ? $currentGenre : '';
+        $currentSort = is_string($currentSort) && isset($sorts[$currentSort]) ? $currentSort : 'title';
+        $filters = ['status' => $currentStatus, 'genre' => $currentGenre, 'sort' => $currentSort];
+        $filtered = $currentStatus || $currentGenre;
+    @endphp
+    <section class="cine-catalog">
+        <header class="cine-heading">
+            <h1>Filmes <small>{{ $movies->count() }}</small></h1>
+            @auth <a class="cine-link" wire:navigate href="{{ route('wheel') }}"><x-cm-icon name="wheel"/> Abrir roleta</a> @endauth
+        </header>
+        <div class="cine-toolbar">
+            <nav aria-label="Estado do filme">
+                @foreach ($tabs as $code => $label)
+                    <a wire:navigate href="{{ route('movies.index', array_filter(['status' => $code, 'genre' => $currentGenre, 'sort' => $currentSort === 'title' ? null : $currentSort])) }}"
+                       @if (($currentStatus ?: '') === $code) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+            <div class="cf-cluster" x-data x-cloak>
+                <x-catalog-filter field="genre" label="Gênero" :options="$genres" :filters="$filters" />
+                <x-catalog-filter field="sort" label="Ordenar por" :options="$sorts" :filters="$filters" />
+            </div>
+            <noscript>
+                <form method="GET" action="{{ route('movies.index') }}">
+                    @if ($currentStatus)<input type="hidden" name="status" value="{{ $currentStatus }}">@endif
+                    <select name="genre" aria-label="Gênero">
+                        @foreach ($genres as $code => $label)
+                            <option value="{{ $code }}" @selected($currentGenre === $code)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <select name="sort" aria-label="Ordenar por">
+                        @foreach ($sorts as $code => $label)
+                            <option value="{{ $code }}" @selected($currentSort === $code)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit">Aplicar</button>
+                </form>
+            </noscript>
         </div>
-
         @if ($movies->isEmpty())
-            <div class="flex flex-col items-center justify-center py-24 gap-3 text-zinc-400">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
-                </svg>
-                <p class="text-lg">Nenhum filme por aqui ainda.</p>
+            <div class="cine-empty">
+                @if ($filtered)
+                    <h2>Nenhum filme com esses filtros.</h2>
+                    <a class="cine-link" wire:navigate href="{{ route('movies.index') }}">Limpar filtros</a>
+                @else
+                    <h2>Ainda não há filmes no catálogo.</h2>
+                    @guest<a class="cine-link" wire:navigate href="{{ route('login') }}">Entre para adicionar filmes</a>@endguest
+                @endif
             </div>
         @else
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            <div class="cine-grid">
                 @foreach ($movies as $movie)
                     @php
-                        $ratingValues = $movie->reviews->pluck('rating');
-                        $displayRating = null;
-                        if ($ratingValues->isNotEmpty()) {
-                            $displayRating = match($currentSort) {
-                                'mediana' => (function() use ($ratingValues) {
-                                    $s = $ratingValues->sort()->values();
-                                    $c = $s->count(); $mid = (int)($c / 2);
-                                    return $c % 2 === 0 ? ($s[$mid-1] + $s[$mid]) / 2 : $s[$mid];
-                                })(),
-                                'moda'    => $ratingValues->countBy()->sortDesc()->keys()->first(),
-                                default   => round($ratingValues->avg(), 2),
-                            };
-                        }
+                        $scores = $movie->reviews->pluck('rating');
+                        $display = $scores->isEmpty() ? null : match ($currentSort) {
+                            'mediana' => $scores->median(),
+                            'moda' => $movie->modalRatings()[0],
+                            default => $scores->avg(),
+                        };
                     @endphp
-                    <x-movie-card
-                        :id="$movie->slug"
-                        :title="$movie->title"
-                        :image="$movie->poster"
-                        :status="$movie->status"
-                        :rating="$displayRating"
-                        :wire-navigate="true"
-                    />
+                    <x-movie-card :movie="$movie" :status="$movie->status" :rating="$display" :wire-navigate="true" />
                 @endforeach
             </div>
         @endif
-
-    </div>
+    </section>
 </x-layouts.app>

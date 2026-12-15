@@ -1,5 +1,4 @@
-<div class="relative mb-6 w-full">
-    <flux:heading size="xl" level="1">{{ __('Configurações') }}</flux:heading>
-    <flux:subheading size="lg" class="mb-6">{{ __('O abajur foi o que salvou') }}</flux:subheading>
-    <flux:separator variant="subtle" />
-</div>
+<header class="cm-settings-title">
+    <h1>Configurações</h1>
+    <a href="{{ route('users.show', auth()->user()->username) }}" wire:navigate>Ver meu perfil <span aria-hidden="true">↗</span></a>
+</header>

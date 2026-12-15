@@ -47,18 +47,19 @@ class HomeController extends Controller
             return strnatcmp($a->sort_title, $b->sort_title);
         });
 
-        foreach ($sortedMovies as $movie) {
-            $items[] = ['type' => 'movie', 'model' => $movie];
-        }
-
         $userQuery = User::orderBy('username', 'asc');
         if (!empty($recentUserIds)) {
             $userQuery->whereNotIn('id', $recentUserIds);
         }
-        foreach ($userQuery->get() as $user) {
-            $items[] = ['type' => 'user', 'model' => $user];
-        }
+        $movies = $moviesMap->values()->concat($sortedMovies);
+        $users = $usersMap->values()->concat($userQuery->get());
+        $recentItems = collect($items);
+        $playing = $movies->where('status', 'watching');
+        $next = $movies->where('status', 'watchlist');
+        $featured = $playing->sortByDesc('updated_at')->first()
+            ?? $next->sortByDesc('created_at')->first()
+            ?? $movies->first();
 
-        return view('welcome', compact('items'));
+        return view('welcome', compact('movies', 'users', 'recentItems', 'playing', 'next', 'featured'));
     }
 }
