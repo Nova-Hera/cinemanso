@@ -14,7 +14,7 @@ class MovieController extends Controller
         $media = $movie->rating;
         $mediana = $ratings->median();
         $scores = $movie->modalRatings();
-        $moda = count($scores) >= 4 ? 'Multimodal' : implode(' · ', array_map(
+        $moda = count($scores) >= 4 ? 'Multimodal' : implode('; ', array_map(
             fn ($score) => str_replace('.', ',', (string) $score), $scores
         ));
 
