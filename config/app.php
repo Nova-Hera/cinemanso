@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Cinemanso'),
 
+    // Frontend shown when the visitor has not picked one with the crown: classic or gpc.
+    'frontend_default' => env('FRONTEND_DEFAULT', 'classic'),
+
     /*
     |--------------------------------------------------------------------------
     | Tema de Natal

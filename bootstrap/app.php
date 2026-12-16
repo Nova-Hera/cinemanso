@@ -13,6 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->prepend(\App\Http\Middleware\ProtectStudio::class);
 
+        // Read while the view paths are chosen, before the cookie middleware runs.
+        $middleware->encryptCookies(except: [\App\Support\Frontend::COOKIE]);
+
         // The app runs behind Caddy (and Cloudflare), so trust X-Forwarded-* to generate https URLs.
         $middleware->trustProxies(at: '*');
     })

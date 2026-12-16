@@ -6,6 +6,16 @@ use \App\Http\Controllers;
 
 Route::get('/', [\App\Http\Controllers\HomeController::class, 'index'])->name('home');
 
+// The crown next to the logo switches between the classic and the Gem-Prime's Cut frontend.
+Route::get('frontend/{mode}', function (string $mode) {
+    $back = url()->previous();
+    // Livewire requests can leave their own endpoint as the previous URL.
+    $target = str_contains($back, '/livewire/') ? route('home') : $back;
+
+    return redirect()->to($target)
+        ->withCookie(cookie()->forever(\App\Support\Frontend::COOKIE, $mode, httpOnly: true));
+})->whereIn('mode', \App\Support\Frontend::MODES)->name('frontend.switch');
+
 Route::get('movies', function () {
     $status = request('status');
     $sort   = request('sort', 'title');

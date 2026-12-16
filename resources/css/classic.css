@@ -1,0 +1,165 @@
+@import "tailwindcss";
+@source "../views-classic";
+@source "../views";
+@source "../../app";
+@import "../../vendor/livewire/flux/dist/flux.css";
+@import "../../shared/image-cropper/image-cropper.css";
+
+/* Recorte de imagem (shared/image-cropper) com a paleta do app: zinc + verde das notas. */
+.ic-root {
+    --ic-accent: rgb(23, 221, 98);
+    --ic-on-accent: #052e12;
+    --ic-panel: #ffffff;
+    --ic-field: #f4f4f5;
+    --ic-preview-bg: #f4f4f5;
+    --ic-text: #3f3f46;
+    --ic-title: #18181b;
+    --ic-label: #71717a;
+    --ic-muted: #71717a;
+    --ic-border: #d4d4d8;
+    --ic-hover: #f4f4f5;
+    --ic-field-border: #e4e4e7;
+    --ic-radius: 0.5rem;
+}
+.dark .ic-root {
+    --ic-panel: #18181b;
+    --ic-field: #27272a;
+    --ic-preview-bg: #27272a;
+    --ic-text: #d4d4d8;
+    --ic-title: #fafafa;
+    --ic-label: #a1a1aa;
+    --ic-muted: #a1a1aa;
+    --ic-border: #3f3f46;
+    --ic-hover: rgba(255, 255, 255, 0.08);
+    --ic-field-border: #3f3f46;
+}
+
+/* Tema de Natal (resources/views/components/christmas/*). Só decoração: nada aqui é clicável,
+   e o verde continua sendo a única cor de interação. Vermelho e dourado ficam nos enfeites. */
+.xmas-lights {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 18px;
+    display: flex;
+    gap: 22px;
+    padding-inline: 12px;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 20;
+}
+.xmas-bulb {
+    flex: none;
+    width: 7px;
+    height: 10px;
+    margin-top: 1px;
+    border-top: 3px solid #d4d4d8;
+    border-radius: 45% 45% 50% 50%;
+    background: var(--xmas-bulb);
+    box-shadow: 0 0 5px var(--xmas-bulb);
+    animation: xmas-twinkle 2.4s ease-in-out infinite;
+}
+.xmas-bulb:nth-child(even) { margin-top: 3px; }
+.xmas-bulb-0 { --xmas-bulb: rgb(23, 221, 98); }
+.xmas-bulb-1 { --xmas-bulb: #e5484d; }
+.xmas-bulb-2 { --xmas-bulb: #f5c451; }
+.xmas-bulb-3 { --xmas-bulb: #a1a1aa; }
+.dark .xmas-bulb { border-top-color: #52525b; box-shadow: 0 0 8px var(--xmas-bulb); }
+.dark .xmas-bulb-3 { --xmas-bulb: #fafafa; }
+
+/* aba do gorro em cima da cabeça, centralizada no logo de 32px */
+.xmas-hat {
+    position: absolute;
+    top: -13px;
+    left: 5px;
+    width: 22px;
+    height: 18px;
+    transform: rotate(-8deg);
+    pointer-events: none;
+}
+
+.xmas-snowcap {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 12px;
+    z-index: 1;
+    fill: #ffffff;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
+    pointer-events: none;
+}
+.dark .xmas-snowcap { fill: #fafafa; }
+
+.xmas-tree {
+    display: flex;
+    justify-content: center;
+    padding-top: 0.5rem;
+}
+
+/* atrás do conteúdo: só aparece no fundo da página, nunca por cima dos pôsteres */
+.xmas-snow {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+.xmas-snow span {
+    position: absolute;
+    top: -10px;
+    border-radius: 9999px;
+    background: #d4d4d8;
+    animation: xmas-fall linear infinite;
+}
+.dark .xmas-snow span { background: #fafafa; }
+
+@keyframes xmas-twinkle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+@keyframes xmas-fall {
+    from { transform: translate3d(0, -10px, 0); }
+    50% { transform: translate3d(12px, 50vh, 0); }
+    to { transform: translate3d(0, 105vh, 0); }
+}
+/* fonte pixel só nos detalhes de exibição (logo, títulos de página, rótulo da sidebar); o corpo segue Instrument Sans.
+   o link da fonte só é carregado em época de natal (partials/head.blade.php) */
+body.xmas .xmas-display,
+body.xmas [data-flux-main] h1 {
+    font-family: 'Pixelify Sans', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+}
+body.xmas .xmas-display { font-weight: 600; letter-spacing: 0.02em; }
+body.xmas [data-flux-main] h1 { font-weight: 700; letter-spacing: 0.01em; }
+
+@media (prefers-reduced-motion: reduce) {
+    .xmas-bulb { animation: none; }
+    .xmas-snow { display: none; }
+}
+
+/* Selects de filtro (Filmes, perfil). Fundo e cor explícitos nos dois temas: com fundo
+   transparente a lista nativa seguia o tema do sistema e o texto sumia (preto no preto, branco no branco). */
+.filter-select {
+    background-color: #ffffff;
+    color: #18181b;
+    color-scheme: light;
+    border: 1px solid rgb(161, 161, 170);
+    border-radius: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+.filter-select option {
+    background-color: #ffffff;
+    color: #18181b;
+}
+.dark .filter-select {
+    background-color: #27272a;
+    color: #fafafa;
+    color-scheme: dark;
+}
+.dark .filter-select option {
+    background-color: #27272a;
+    color: #fafafa;
+}

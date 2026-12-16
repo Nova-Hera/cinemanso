@@ -15,6 +15,7 @@
 <header class="cm-head">
     <div class="cm-bar">
         <a href="{{ route('home') }}" wire:navigate><x-app-logo hat/></a>
+        <x-frontend-crown />
         <nav aria-label="Principal" class="cm-nav">
             @foreach($navigation as [$route,$icon,$label])
                 <a wire:navigate href="{{ route($route) }}" @if(request()->routeIs($route) || ($route === 'movies.index' && request()->routeIs('movies.*','reviews.*'))) aria-current="page" @endif>

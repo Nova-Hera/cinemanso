@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Movie;
 use App\Models\User;
+use App\Support\Frontend;
 
 class HomeController extends Controller
 {
@@ -60,6 +61,16 @@ class HomeController extends Controller
             ?? $next->sortByDesc('created_at')->first()
             ?? $movies->first();
 
-        return view('welcome', compact('movies', 'users', 'recentItems', 'playing', 'next', 'featured'));
+        if (Frontend::gpc()) {
+            return view('welcome', compact('movies', 'users', 'recentItems', 'playing', 'next', 'featured'));
+        }
+
+        // Classic home: recent items first, then every other movie and user in one list.
+        $items = $recentItems
+            ->concat($sortedMovies->map(fn ($movie) => ['type' => 'movie', 'model' => $movie]))
+            ->concat($userQuery->get()->map(fn ($user) => ['type' => 'user', 'model' => $user]))
+            ->all();
+
+        return view('welcome', compact('items'));
     }
 }
