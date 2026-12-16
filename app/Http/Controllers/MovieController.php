@@ -23,16 +23,14 @@ class MovieController extends Controller
         if ($movie->rating !== null) {
             $ranking = Movie::whereNotNull('rating')->where('rating', '>', $movie->rating)->count() + 1;
 
+            // Ranked in PHP: MariaDB's JSON_CONTAINS misses a genre stored with other escaping.
+            $rated = Movie::whereNotNull('rating')->get(['id', 'rating', 'genres']);
             $genreRankings = [];
             $genreTotals   = [];
-            foreach ($movie->genres ?? [] as $g) {
-                $genreRankings[$g] = Movie::whereNotNull('rating')
-                    ->whereJsonContains('genres', $g)
-                    ->where('rating', '>', $movie->rating)
-                    ->count() + 1;
-                $genreTotals[$g] = Movie::whereNotNull('rating')
-                    ->whereJsonContains('genres', $g)
-                    ->count();
+            foreach (Movie::canonicalGenres($movie->genres) as $g) {
+                $inGenre = $rated->filter(fn (Movie $m) => $m->hasGenre($g));
+                $genreRankings[$g] = $inGenre->filter(fn (Movie $m) => (float) $m->rating > (float) $movie->rating)->count() + 1;
+                $genreTotals[$g]   = $inGenre->count();
             }
         } else {
             $ranking       = null;

@@ -33,9 +33,61 @@ class Movie extends Model
     protected $casts = [
         'release_date' => 'date',
         'watched_at'   => 'date',
-        'genres'       => 'array',
+        // Same encoding as the whereJsonContains binding: raw accents, escaped slashes.
+        // MariaDB compares JSON strings byte by byte, so "Ação" never matched "Ação".
+        'genres'       => 'json:unicode',
         'streamings' => 'array',
     ];
+
+    /**
+     * Maps a stored genre to its name in GENRES, ignoring case, accents, spacing
+     * and either half of a paired name ("Horror" -> "Terror / Horror").
+     * Unknown legacy genres come back trimmed and otherwise unchanged.
+     */
+    public static function canonicalGenre(string $genre): string
+    {
+        static $lookup = null;
+        $key = fn (string $s) => preg_replace('/\s*\/\s*/', ' / ', preg_replace('/\s+/', ' ', trim(Str::lower(Str::ascii($s)))));
+
+        if ($lookup === null) {
+            $lookup = [];
+            foreach (self::GENRES as $name) {
+                $lookup[$key($name)] = $name;
+            }
+            foreach (self::GENRES as $name) {
+                foreach (preg_split('/\s*[\/()]\s*/', $name, -1, PREG_SPLIT_NO_EMPTY) as $part) {
+                    $lookup[$key($part)] ??= $name;
+                }
+            }
+        }
+
+        $genre = trim($genre);
+        return $lookup[$key($genre)] ?? $genre;
+    }
+
+    /** Canonical, unique, non-empty genre list from any stored shape. */
+    public static function canonicalGenres(mixed $genres): array
+    {
+        // Tolerate double-encoded JSON and plain strings left by older imports.
+        for ($i = 0; is_string($genres) && $i < 3; ++$i) {
+            $decoded = json_decode($genres, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $genres = [$genres];
+                break;
+            }
+            $genres = $decoded;
+        }
+
+        return collect(is_array($genres) ? $genres : [])
+            ->filter(fn ($g) => is_string($g) && trim($g) !== '')
+            ->map(fn ($g) => self::canonicalGenre($g))
+            ->unique()->values()->all();
+    }
+
+    public function hasGenre(string $genre): bool
+    {
+        return in_array(self::canonicalGenre($genre), self::canonicalGenres($this->genres), true);
+    }
 
     /**
      * Chave de ordenação alfabética que ignora acentos e caixa.

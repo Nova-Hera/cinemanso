@@ -25,10 +25,11 @@ Route::get('movies', function () {
     if (in_array($status, ['watchlist', 'watching', 'watched'])) {
         $query->where('status', $status);
     }
-    if (in_array($genre, \App\Models\Movie::GENRES, true)) {
-        $query->whereJsonContains('genres', $genre);
-    }
     $movies = $query->get();
+    if (in_array($genre, \App\Models\Movie::GENRES, true)) {
+        // Filtered in PHP: MariaDB's JSON_CONTAINS misses a genre stored with other escaping.
+        $movies = $movies->filter(fn ($m) => $m->hasGenre($genre));
+    }
 
     $movies = match($sort) {
         'media' => $movies->sortByDesc(
