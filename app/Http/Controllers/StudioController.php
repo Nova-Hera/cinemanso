@@ -26,7 +26,19 @@ final class StudioController extends Controller
     {
         abort_unless(Studio::active(), 404);
 
-        return view('studio.index');
+        // Only the local CLI talks to Git. No code or URLs from the report are executed.
+        $path = storage_path('app/studio/main-report.json');
+        $report = is_file($path) ? json_decode(file_get_contents($path), true) : null;
+        if (($report['base'] ?? null) !== config('cinemanso.classic_base')
+            || !preg_match('/^[0-9a-f]{40}$/D', (string) ($report['main'] ?? ''))
+            || !in_array($report['status'] ?? '', ['current', 'updates', 'diverged', 'behind'], true)
+            || !is_array($report['files'] ?? null)
+            || !is_string($report['checkedAt'] ?? null)
+            || !\DateTimeImmutable::createFromFormat('Y-m-d\\TH:i:s.v\\Z', $report['checkedAt'])) {
+            $report = null;
+        }
+
+        return view('studio.index', compact('report'));
     }
 
     public function login(Request $request): RedirectResponse

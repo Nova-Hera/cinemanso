@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
  * The data is small, so everything is computed in PHP.
  *
  * A "person" is a logged-in user (across devices) or, for anonymous visitors, the browser id;
- * an anonymous browser that later logs in is folded into that user.
+ * shared browsers are kept separate from the accounts that sign in on them.
  */
 class FrontendReport
 {
@@ -28,9 +28,7 @@ class FrontendReport
         $switches = FrontendSwitch::when($since, fn ($q) => $q->where('created_at', '>=', $since))->orderBy('id')->get();
         $events = FrontendEvent::when($since, fn ($q) => $q->where('created_at', '>=', $since))->get();
 
-        $owners = $stints->concat($switches)->whereNotNull('user_id')->pluck('user_id', 'visitor_id');
-        $person = fn ($row) => $row->user_id ? 'u'.$row->user_id
-            : (isset($owners[$row->visitor_id]) ? 'u'.$owners[$row->visitor_id] : 'v'.$row->visitor_id);
+        $person = fn ($row) => $row->user_id ? 'u'.$row->user_id : 'v'.$row->visitor_id;
 
         $stints->each(fn ($s) => $s->setAttribute('person', $person($s)));
         $switches->each(fn ($s) => $s->setAttribute('person', $person($s)));

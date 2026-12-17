@@ -1,138 +1,3 @@
-<?php
-
-use App\Models\User;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
-use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
-
-new class extends Component {
-    use WithFileUploads;
-
-    public string $name = '';
-    public string $email = '';
-    public string $profile_picture = '';
-    public $photo = null;
-    public ?string $banner_path = null;
-    public $banner = null;
-
-    /**
-     * The default avatar filename — never deleted when replaced.
-     */
-    private const DEFAULT_PICTURE = 'default-profile.png';
-
-    /**
-     * Mount the component.
-     */
-    public function mount(): void
-    {
-        $this->name = Auth::user()->name;
-        $this->email = Auth::user()->email;
-        $this->profile_picture = Auth::user()->profile_picture ?: self::DEFAULT_PICTURE;
-        $this->banner_path = Auth::user()->banner;
-    }
-
-    /**
-     * Update the profile information for the currently authenticated user.
-     */
-    public function updateProfileInformation(): void
-    {
-        $user = Auth::user();
-
-        $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                Rule::unique(User::class)->ignore($user->id)
-            ],
-
-            'photo' => ['nullable', 'image', 'max:2048'],
-            'banner' => ['nullable', 'image', 'max:2048'],
-        ]);
-
-        $user->fill([
-            'name'  => $validated['name'],
-            'email' => $validated['email'],
-        ]);
-
-        if ($this->photo) {
-            $path = $this->photo->store('profile-pictures', 'public');
-
-            $old = $user->profile_picture;
-            if ($old && $old !== self::DEFAULT_PICTURE) {
-                Storage::disk('public')->delete($old);
-            }
-
-            $user->profile_picture = $path;
-            $this->profile_picture = $path;
-            $this->photo = null;
-        }
-
-        if ($this->banner) {
-            $path = $this->banner->store('banners', 'public');
-
-            if ($user->banner) {
-                Storage::disk('public')->delete($user->banner);
-            }
-
-            $user->banner = $path;
-            $this->banner_path = $path;
-            $this->banner = null;
-        }
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
-        $this->dispatch('profile-updated', name: $user->name);
-    }
-
-    /**
-     * Remove the banner of the currently authenticated user.
-     */
-    public function removeBanner(): void
-    {
-        $user = Auth::user();
-
-        if ($user->banner) {
-            Storage::disk('public')->delete($user->banner);
-        }
-
-        $user->banner = null;
-        $user->save();
-
-        $this->banner_path = null;
-        $this->banner = null;
-    }
-
-    /**
-     * Send an email verification notification to the current user.
-     */
-    public function resendVerificationNotification(): void
-    {
-        $user = Auth::user();
-
-        if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('home', absolute: false));
-
-            return;
-        }
-
-        $user->sendEmailVerificationNotification();
-
-        Session::flash('status', 'verification-link-sent');
-    }
-}; ?>
-
 <section class="w-full">
     @include('partials.settings-heading')
 
@@ -143,7 +8,7 @@ new class extends Component {
 
                 <div>
                     <div class="relative w-full overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-gradient-to-br from-green-100 to-zinc-100 dark:from-green-950 dark:to-zinc-900" style="aspect-ratio: 4.8 / 1">
-                        @php $bannerPreview = $banner?->isPreviewable() ? $banner->temporaryUrl() : ($banner_path ? asset('storage/' . $banner_path) : null); @endphp
+                        @php $bannerPreview = $banner?->isPreviewable() ? $banner->temporaryUrl() : ($banner_path ? \App\Support\Studio::asset($banner_path) : null); @endphp
                         @if ($bannerPreview)
                             <img
                                 src="{{ $bannerPreview }}"
@@ -154,11 +19,11 @@ new class extends Component {
                     </div>
                     <div class="-mt-7 flex px-3">
                         <span class="relative flex h-16 w-16 shrink-0 overflow-hidden rounded-full border-[3px] border-white dark:border-zinc-800">
-                            <img
-                                src="{{ $photo ? $photo->temporaryUrl() : asset('storage/' . $profile_picture) }}"
-                                alt="{{ $name }}"
-                                class="h-full w-full object-cover"
-                            />
+                            @if ($photo?->isPreviewable())
+                                <img src="{{ $photo->temporaryUrl() }}" alt="{{ $name }}" class="h-full w-full object-cover" />
+                            @else
+                                <x-cm-avatar :user="auth()->user()" class="h-full w-full" />
+                            @endif
                         </span>
                     </div>
                 </div>
@@ -182,7 +47,7 @@ new class extends Component {
                             <span class="text-xs text-red-500">{{ $message }}</span>
                         @enderror
                         @if ($banner_path && ! $banner)
-                            <button type="button" wire:click="removeBanner" class="self-start cursor-pointer text-xs text-zinc-500 underline hover:text-red-500 dark:text-zinc-400">
+                            <button type="button" wire:click="removeBanner" wire:confirm="Remover o banner atual do perfil?" class="self-start cursor-pointer text-xs text-zinc-500 underline hover:text-red-500 dark:text-zinc-400">
                                 {{ __('Remover banner') }}
                             </button>
                         @endif
@@ -217,6 +82,10 @@ new class extends Component {
                     </div>
                 @endif
             </div>
+
+            @error('profile')
+                <p role="alert" class="text-sm text-red-500">{{ $message }}</p>
+            @enderror
 
             <div class="flex items-center gap-4">
                 <div class="flex items-center justify-end">

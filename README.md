@@ -1,16 +1,21 @@
-# Cinemanso (GPC) V. 0.1
+# Cinemanso (GPC) V. 0.2
 
 Aplicativo Laravel e Livewire para escolher, assistir e avaliar filmes em grupo. [Estúdio local](http://127.0.0.1:8765/studio) · [Roleta](http://127.0.0.1:8765/wheel) · [Filmes](http://127.0.0.1:8765/movies)
 
+[Mapa da main e da GPC](docs/mapa-main-gpc.md) · [Integração e roteiro de validação](docs/integracao-gpc.md)
+
 ## Nesta versão
 
+- A coroa ao lado do nome troca entre **Clássico** e **GPC**. Os dois usam a mesma sessão e o mesmo catálogo. Salve edições antes da troca.
+- Na GPC, selecione **Imperador** na coroa ou em **Aparência** para usar preto, verde e dourado. Volte a **Cinema** para recuperar sua preferência de luminosidade.
+- [Avaliações de Blade Runner](http://127.0.0.1:8765/movies/blade-runner#avaliacoes) mostra cartões com link direto, ordenação por data ou nota e leitura expandida. No perfil, o cartaz leva à crítica.
 - O destaque da página inicial acompanha o último cartaz selecionado. Os filtros de gênero e ordenação ajudam a explorar o catálogo.
-- A roleta sincroniza som e movimento nos temas Cinema, Adaptação, Natal e Órbita. A opção Automático acompanha o calendário do site.
+- A roleta sincroniza som e movimento nos temas Cinema, Imperador, Adaptação, Natal e Órbita.
 - A sala compartilhada, a autenticação, os arquivos de mídia e a transmissão de eventos usam a configuração do ambiente. O estúdio local tem banco e armazenamento separados.
 
 ## Abrir a demonstração
 
-No Windows com o projeto configurado, abra `Abrir-Estudio.cmd`. Ele verifica as dependências, prepara apenas o banco de amostra e abre o painel. Se precisar iniciar o servidor, mantenha o terminal aberto. Ctrl+C encerra o servidor iniciado nessa janela. O atalho respeita o modo escolhido no arquivo local.
+No Windows com o projeto configurado, abra `Abrir-Estudio.cmd`. Ele verifica as dependências, prepara apenas o banco de amostra e abre o painel. Se precisar iniciar o servidor, mantenha o terminal aberto. Ctrl+C encerra o servidor iniciado nessa janela. O atalho respeita o modo escolhido no arquivo local. Se Git e Node estiverem disponíveis, consulta a `main` pública em segundo plano. Recarregue o Estúdio para conferir a data do relatório ou use `npm run check:main`. A integração é manual.
 
 Para preparar outro ambiente local, use PHP 8.4 com PDO SQLite, Composer e Node.js 22.12 ou posterior da série 22. Com as dependências dos arquivos de trava instaladas e a chave local do Laravel configurada, defina `APP_ENV=local` e `CINEMANSO_STUDIO=true` no arquivo local `.env`. Não use chaves ou conexões de produção.
 
@@ -26,20 +31,23 @@ O botão **Dev** abre o painel com atalhos, tarefas de verificação e esforço 
 
 ## Temas e som da roleta
 
-O botão de paleta muda o cenário, as cores e os efeitos de áudio somente neste navegador. A opção **Automático** segue `CHRISTMAS_THEME=auto` pelo horário de São Paulo. O Natal começa em 1º de dezembro e termina no fim do dia 6 de janeiro. Fora desse intervalo entra o Cinema. Os valores `on` e `off` forçam o calendário ligado ou desligado. A escolha manual da roleta tem prioridade sobre o calendário e não muda a decoração do restante do site.
+O botão de paleta muda o cenário, as cores e os efeitos de áudio somente neste navegador. Em **Automático**, a roleta acompanha **Imperador** quando essa paleta está ativa. Na paleta Cinema, segue `CHRISTMAS_THEME=auto` pelo horário de São Paulo. O Natal começa em 1º de dezembro e termina no fim do dia 6 de janeiro. Fora desse intervalo entra o Cinema. Os valores `on` e `off` forçam o calendário ligado ou desligado. A escolha manual da roleta tem prioridade sobre o calendário e não muda a decoração do restante do site.
 
 | Cenário | Som |
 | --- | --- |
 | Cinema | Mantém o acorde de quatro notas (B), mesmo se houver um MP3. |
+| Imperador | O ponteiro bate nos 24 pinos do aro. Oito estalos gravados de uma roleta de prêmios acompanham a aceleração e a parada do disco. A trava dispara um estrondo sônico e uma cauda de trovão de três segundos. [Créditos](public/audio/imperador.txt). |
 | Adaptação | Usa o giro original (A) de `public/storage/spin.mp3`. Se o arquivo não estiver disponível, toca três notas graves. |
 | Natal | Usa os sinos sintetizados originais. A música de fundo é opcional e depende de `public/storage/caramelldansen-christmas.mp3`. |
 | Órbita | Usa notas sintetizadas próprias. |
 
 No estúdio local, o tema Adaptação dá preferência a `storage/app/studio/audio/spin.mp3`. A rota desse arquivo só existe com o estúdio ativo. O efeito começa 770 ms antes do resultado e o aro avança um oitavo de volta nos últimos 510 ms. O movimento do aro é decorativo e independe da seleção do filme.
 
-Cada divisão toca um efeito sincronizado com o ponteiro. Cada volta acrescenta uma nota à sequência. O Cinema usa o mecanismo de um projetor e cordas dedilhadas. Em Adaptação, madeira e bronze acompanham o tambor grave. No Natal, os guizos respondem à celesta. Em Órbita, pulsos de rádio se alternam entre os canais de áudio. O som de movimento diminui antes do efeito final. O navegador produz as quatro trilhas localmente com Web Audio. Trocar o tema ou reativar o som no meio de um giro mantém a posição do disco.
+Cada divisão toca um efeito sincronizado com o ponteiro. Cada volta acrescenta um acento à sequência. O Cinema usa o mecanismo de um projetor e cordas dedilhadas. Em Adaptação, madeira e bronze acompanham o tambor grave. No Natal, os guizos respondem à celesta. Em Órbita, pulsos de rádio se alternam entre os canais de áudio. O som de movimento diminui antes do efeito final. O navegador mistura as cinco trilhas de movimento com Web Audio. Trocar o tema ou reativar o som no meio de um giro mantém a posição do disco.
 
-O botão de som controla o giro, o efeito final e a música. A preferência é local. Em movimento normal o giro leva 16 segundos e percorre 12 voltas completas mais o ajuste ao setor escolhido. Com movimento reduzido, o disco usa uma transição de 250 ms. Para conferir o retorno à sala, recarregue no meio de um giro e verifique o mesmo resultado.
+No Imperador, o Vite empacota `resources/audio/imperador.mp3`. A roleta busca o arquivo de áudio no próprio site e usa uma simulação mecânica como reserva se a gravação estiver indisponível ou ainda carregando. O silêncio antes da parada separa o último estalo do estrondo. Ao ocultar a aba, a trilha para e o impacto não se repete na volta. Os créditos também ficam em **Como funciona**.
+
+O botão de som controla o giro, o efeito final e a música. A preferência é local. Em movimento normal o giro leva 16 segundos e percorre 12 voltas completas mais o ajuste ao setor escolhido. Com movimento reduzido, uma transição de opacidade preserva o tempo do sorteio sem as voltas e sem o impacto da corrente. Para conferir o retorno à sala, recarregue no meio de um giro e verifique o mesmo resultado.
 
 ## Matriz de operação
 
@@ -57,14 +65,14 @@ A prioridade combina impacto visual, frequência de uso e risco técnico. O nív
 
 ## Sair do modo dev
 
-Pare o servidor de desenvolvimento, defina `CINEMANSO_STUDIO=false` e limpe configuração e rotas. Antes de usar um banco anterior à reformulação, faça backup e aplique as migrações pendentes no ambiente escolhido. A migração de metadados preenche gêneros legados e acrescenta as colunas ausentes. Desligar o modo não migra a amostra para o banco normal.
+Pare o servidor de desenvolvimento, defina `CINEMANSO_STUDIO=false` e limpe configuração e rotas. Antes de usar um banco anterior à reformulação, faça backup e aplique as migrações pendentes no ambiente escolhido. Revise a normalização dos gêneros, o backup dos valores anteriores e a criação das tabelas de métricas. As métricas dependem de `FRONTEND_ANALYTICS=true` e permanecem inativas no Estúdio. Desligar o modo não migra a amostra para o banco normal.
 
 Para publicar futuramente, use `APP_ENV=production`, `APP_DEBUG=false`, com o estúdio desativado e configuração gerada no próprio ambiente de destino. Mantenha a raiz HTTP em `public/`. Exclua `.env`, bancos locais, uploads e caches de desenvolvimento do pacote de entrega. Confirme que `/studio` retorna 404, que o botão Dev sumiu e que o catálogo não exibe dados da amostra. As tarefas de migração e sincronização de IMDb ficam na CLI. O antigo atalho HTTP de manutenção foi removido.
 
 ## Verificações descartáveis
 
 ```sh
-node --test tests/wheel-effects.test.js tests/wheel-score.test.js
+node --test tests/wheel-effects.test.js tests/wheel-score.test.js tests/check-main.test.mjs
 php tests/StudioSmoke.php on
 php tests/StudioSmoke.php off
 php tests/StudioSmoke.php production

@@ -1,0 +1,106 @@
+/* GPC — críticas e diário */
+.cine-reviews .cine-heading h2 { display:flex; align-items:center; gap:10px }
+.cine-heading small.rv-count { display:inline-grid; place-items:center; margin:0; min-width:1.95em; height:1.95em; padding-inline:7px; border-radius:50px; color:var(--cm-accent); background:color-mix(in srgb,var(--cm-accent) 10%,transparent); font-size:.83rem; font-weight:700 }
+.cine-reviews .cine-rating { gap:22px clamp(22px,4vw,64px); padding:20px 0 24px }
+.cine-reviews .cine-rating dl { gap:clamp(22px,4vw,48px) }
+.cine-reviews .cine-rating dt { margin-bottom:3px }
+.cine-reviews .cine-ranks { padding-inline-start:26px; border-inline-start:1px solid var(--cm-line); flex:1; flex-wrap:wrap; min-width:min(100%,280px); line-height:1.8 }
+.cine-reviews .cine-ranks strong { font-variant-numeric:tabular-nums; margin-left:4px }
+.rv-order { display:flex; width:fit-content; gap:3px; align-items:center; padding:3px; margin-bottom:18px; background:var(--cm-surface); border:1px solid var(--cm-line); border-radius:99px }
+.rv-order button { color:var(--cm-muted); font-size:.84rem; line-height:1.2; font-weight:650; padding:10px 15px; border-radius:inherit; transition:color .2s, background .2s }
+.rv-order button:hover { color:var(--cm-text) }
+.rv-order button[aria-pressed=true] { color:var(--cm-accent); background:color-mix(in srgb,var(--cm-accent) 12%,transparent) }
+.rv-list { display:grid; grid-template-columns:minmax(0,1fr); gap:clamp(14px,1.7vw,22px) }
+.rv-card, .rv-empty {
+    position:relative; isolation:isolate;
+    padding:clamp(20px,2.2vw,30px) clamp(22px,2.65vw,36px);
+    border-radius:18px; border:1px solid var(--cm-line);
+    background:linear-gradient(115deg,color-mix(in srgb,var(--cm-gold) 3%,transparent),transparent 44%),var(--cm-surface);
+    box-shadow:0 4px 14px #0e0a0d07; scroll-margin-top:5rem;
+}
+.rv-card {
+    --rv-ribbon:var(--cm-accent); display:flex; align-items:flex-start; gap:clamp(16px,2vw,26px);
+    overflow-wrap:anywhere; transition:border-color .22s ease, box-shadow .25s ease;
+}
+.rv-card.rv-mine { --rv-ribbon:var(--cm-gold) }
+.rv-card::before {
+    content:""; position:absolute; inset:24px auto 24px -1px; width:3px; border-radius:6px;
+    background:linear-gradient(to bottom,var(--rv-ribbon) 0 31px,transparent 31px 35px,color-mix(in srgb,var(--rv-ribbon) 38%,transparent) 35px,transparent 100%);
+}
+.rv-card:target,.rv-card:focus-within { border-color:var(--rv-ribbon) }
+.rv-card:target { box-shadow:0 0 0 4px color-mix(in srgb,var(--rv-ribbon) 12%,transparent) }
+.rv-column { min-width:0; flex:1 }
+.rv-head,.rv-byline,.rv-meta,.rv-ticket,.rv-read { display:flex; align-items:center }
+.rv-head { gap:14px }
+.rv-identity { flex:1; min-width:0 }
+.rv-byline { flex-wrap:wrap; gap:4px 10px }
+.rv-byline :is(h2,h3) { margin:0; min-width:0; color:var(--cm-text); font-size:clamp(1rem,1.38vw,1.18rem); font-weight:700; line-height:1.2; letter-spacing:-.02em }
+.rv-byline a:hover,.rv-meta a:hover { color:var(--cm-accent) }
+.rv-self { font-size:.72rem; border-radius:5px; padding:2px 7px; font-weight:650; color:var(--cm-gold); background:color-mix(in srgb,var(--cm-gold) 11%,transparent) }
+.rv-photo { display:block; border-radius:50% }
+.rv-photo .cm-avatar { width:44px; height:44px; outline:1px solid var(--cm-line); outline-offset:3px; transition:outline-color .22s,transform .22s }
+.rv-photo:hover .cm-avatar { outline-color:var(--rv-ribbon); transform:scale(1.045) }
+.rv-meta { gap:5px 10px; flex-wrap:wrap; color:var(--cm-muted); font-size:.825rem; margin-top:3px; line-height:1.4 }
+.rv-permalink { display:grid; place-items:center; width:27px; height:27px; margin:-4px 0 -4px -5px }
+.rv-ticket {
+    position:relative; flex:none; height:43px; border-radius:9px; gap:4px;
+    padding:0 14px; font-variant-numeric:tabular-nums; color:var(--cm-gold);
+    background:color-mix(in srgb,var(--cm-gold) 9%,var(--cm-surface));
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cm-gold) 25%,transparent);
+    mask:radial-gradient(4px at 0 50%,transparent 93%,black) left/51% 100% no-repeat,
+         radial-gradient(4px at 100% 50%,transparent 93%,black) right/51% 100% no-repeat;
+}
+.rv-ticket svg { margin-right:6px; transition:transform .3s var(--cm-ease) }
+.rv-ticket strong { font-size:1.27rem; line-height:1.1; padding-left:10px; border-left:1px dashed color-mix(in srgb,currentColor 42%,transparent); letter-spacing:-.04em }
+.rv-ticket span { font-size:.74rem; margin-top:5px; color:var(--cm-muted) }
+.rv-copy { max-width:96ch; color:color-mix(in srgb,var(--cm-text) 90%,var(--cm-muted)); font-size:clamp(1rem,1.18vw,1.08rem); line-height:1.75; margin-top:18px }
+.rv-copy > div > span { display:block; color:inherit; line-height:inherit; font-size:inherit }
+.rv-copy > div > span > span[style*="border-left"] { border-radius:0 10px 10px 0 !important; border:0 !important; border-left:2px solid var(--rv-ribbon) !important; background:color-mix(in srgb,var(--rv-ribbon) 6%,transparent) !important; padding:12px 18px 12px 38px !important }
+.rv-copy > div > span > span[style*="border-left"] > span:first-child { color:var(--rv-ribbon) !important; font-size:2.25rem !important; left:10px !important }
+.rv-copy.rv-cut { max-height:8lh; overflow:hidden; mask-image:linear-gradient(#000 78%,transparent) }
+.rv-read { font-size:.9rem; color:var(--cm-accent); font-weight:650; gap:5px; padding:8px 0 2px }
+.rv-read svg { transition:transform .25s ease }
+.rv-read[aria-expanded=true] svg { transform:rotate(180deg) }
+.rv-quiet,.rv-empty { color:var(--cm-muted); margin-top:16px }
+.rv-quiet { font-size:.88rem; font-style:italic }
+.rv-poster { flex:none; width:clamp(72px,9vw,104px); aspect-ratio:2/3; border-radius:9px; overflow:hidden }
+.rv-poster > * { width:100%; height:100%; object-fit:cover; transition:transform .28s var(--cm-ease) }
+.rv-still { margin-top:18px }
+.rv-thumbnail { position:relative; display:block; overflow:hidden; border-radius:12px; max-width:100%; border:1px solid var(--cm-line); background:#0c0b0f }
+.rv-thumbnail img { display:block; max-width:100%; max-height:302px; object-fit:contain }
+.rv-thumbnail svg { position:absolute; right:10px; bottom:10px; background:#080711b8; border-radius:8px; color:white; padding:6px }
+.rv-lightbox { margin:auto; padding:0; background:transparent; max-width:96vw; max-height:94dvh; border:none; border-radius:12px }
+.rv-lightbox::backdrop { background:#040408de; backdrop-filter:blur(10px) }
+.rv-lightbox img { max-width:94vw; max-height:92dvh; object-fit:contain; display:block; margin:auto }
+.rv-lightbox button { display:grid; place-items:center; position:absolute; right:10px; top:10px; width:42px; height:42px; color:white; background:#05040ade; border-radius:50% }
+body:has(.rv-lightbox[open]) { overflow:hidden }
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+    .rv-card:hover { border-color:color-mix(in srgb,var(--rv-ribbon) 45%,var(--cm-line)); box-shadow:0 6px 22px #09070b0c }
+    .rv-ticket:hover svg { transform:rotate(-13deg) scale(1.13) }
+    .rv-poster:hover > * { transform:scale(1.04) }
+}
+@media(max-width:730px) {
+    .cine-reviews .cine-ranks { padding:0; border:0; flex-basis:100%; line-height:1.5 }
+    .rv-card { padding:20px; border-radius:15px }
+    .rv-order button { font-size:.8rem; padding:10px clamp(7px,2.5vw,12px) }
+    .rv-head { gap:11px }
+    .rv-photo .cm-avatar { width:36px; height:36px }
+    .rv-ticket { padding:0 10px; height:36px; gap:3px }
+    .rv-ticket strong { font-size:1.07rem; padding-left:6px }
+    .rv-ticket svg { width:14px; margin-right:2px }
+    .rv-ticket span { display:none }
+    .rv-copy { margin-top:15px; line-height:1.66 }
+    .rv-profile { display:grid; grid-template-columns:48px 1fr; gap:0 12px }
+    .rv-profile .rv-column { display:contents }
+    .rv-poster { width:48px }
+    .rv-profile > .rv-column > :is(.rv-reading,.rv-quiet,.rv-still) { grid-column:1 / -1 }
+    .rv-poster { grid-row:1 }
+    .rv-profile .rv-head { min-width:0; align-self:center }
+    .rv-meta { font-size:.77rem }
+}
+@media(max-width:375px) {
+    .rv-card { padding:16px }
+    .rv-order button { font-size:.75rem }
+    .rv-self { display:none }
+    .rv-byline :is(h2,h3) { font-size:.96rem }
+}

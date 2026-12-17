@@ -1,6 +1,7 @@
 // The disc is animated by the browser. The pointer and sound follow its timeline.
+import { imperialBank, prepareImperial } from './emperor-audio.js';
 import { getContext, playXmasJingle } from './xmas-jingle.js';
-import { spinScore, renderSpin, cueTime, instruments } from './wheel-score.js';
+import { spinScore, renderSpin, renderEmperorStop, cueTime, instruments } from './wheel-score.js';
 export { spinProgress, cueTime } from './wheel-score.js';
 
 const modes = {
@@ -36,7 +37,42 @@ function preload(url) {
     prepared.preload = 'auto';
 }
 
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+function chainLock(offsetMs) {
+    if (reducedMotion?.matches || document.hidden) return;
+    const context = getContext();
+    if (context?.state !== 'running') return;
+    try {
+        const source = context.createBufferSource();
+        source.buffer = renderEmperorStop(context, imperialBank());
+        const gain = context.createGain();
+        source.connect(gain).connect(context.destination);
+        const now = context.currentTime;
+        source.start(now, offsetMs / 1000);
+        let stopped = false;
+        function cleanup() {
+            stopped = true;
+            document.removeEventListener?.('visibilitychange', stop);
+            reducedMotion?.removeEventListener?.('change', stop);
+        }
+        function stop() {
+            if (stopped) return;
+            cleanup();
+            gain.gain.setTargetAtTime(0, context.currentTime, .004);
+            source.stop(context.currentTime + .025);
+        }
+        source.onended = cleanup;
+        document.addEventListener('visibilitychange', stop);
+        reducedMotion?.addEventListener?.('change', stop);
+        return stop;
+    } catch (error) {
+        console.warn('Som da corrente indisponível', error);
+    }
+}
+
 function flourish(theme, url, offsetMs = 0) {
+    if (theme === 'emperor') return chainLock(offsetMs);
     if (theme === 'christmas') return playXmasJingle(.23);
     let audio, stopped = false, notes = [];
     const synth = () => {
@@ -56,14 +92,18 @@ function flourish(theme, url, offsetMs = 0) {
 }
 
 function warmUp(theme) {
+    if (theme === 'emperor' && !document.hidden && !reducedMotion?.matches) {
+        prepareImperial(getContext());
+    }
     // Prepare the short instrument samples before the first frame when possible.
     window.requestIdleCallback?.(() => instruments(theme));
 }
 
-function follow(spin, needle, start, distance, segments, sound) {
+function follow(spin, needle, start, distance, segments, sound, scene = sound) {
     const duration = spin.effect.getTiming().duration;
     const score = spinScore(start, distance, segments, duration);
-    let index = 0, playing, finished = false, failed = false;
+    let index = 0, lastHits, lastMs = -1, playing, finished = false, failed = false;
+    let lastTheme, imperialTrack, recorded;
     const stopTrack = () => {
         if (!playing) return;
         const { context, source, gain } = playing;
@@ -74,20 +114,35 @@ function follow(spin, needle, start, distance, segments, sound) {
     };
     const stop = () => {
         finished = true;
+        document.removeEventListener?.('visibilitychange', sync);
+        reducedMotion?.removeEventListener?.('change', sync);
         stopTrack();
     };
     const sync = () => {
         if (finished || failed) return;
+        if (!needle?.isConnected) return stop();
         const theme = sound();
         const ms = spin.currentTime || 0;
-        if (!theme || spin.playState !== 'running' || ms >= cueTime(theme, duration)) {
+        if (!theme || spin.playState !== 'running' || ms >= cueTime(theme, duration)
+            || (theme === 'emperor' && (duration < 1000 || reducedMotion?.matches || document.hidden))) {
             stopTrack();
             return;
         }
         const context = getContext();
+        if (theme !== lastTheme) {
+            if (theme === 'emperor') prepareImperial(context);
+            lastTheme = theme;
+        }
         if (context?.state !== 'running') {
             stopTrack();
             return;
+        }
+        // A quick first spin can precede the MP3 decode. Join the recorded
+        // performance at the disc's current offset, without restarting it.
+        if (theme === 'emperor' && !recorded && imperialBank() && duration - ms > 250) {
+            recorded = imperialBank();
+            imperialTrack = null;
+            stopTrack();
         }
         if (playing) {
             const clock = (context.currentTime - playing.origin) * 1000;
@@ -96,7 +151,9 @@ function follow(spin, needle, start, distance, segments, sound) {
         }
         try {
             const source = context.createBufferSource();
-            source.buffer = renderSpin(context, theme, score);
+            // Keep the same performance on a late join or clock correction.
+            if (theme === 'emperor') imperialTrack ??= renderSpin(context, theme, score, recorded);
+            source.buffer = theme === 'emperor' ? imperialTrack : renderSpin(context, theme, score);
             const gain = context.createGain();
             source.connect(gain);
             gain.connect(context.destination);
@@ -118,16 +175,26 @@ function follow(spin, needle, start, distance, segments, sound) {
         if (finished || !needle?.isConnected || !['running','paused'].includes(spin.playState)) return stop();
         const ms = spin.currentTime || 0;
         // Skip past crossings on a late join instead of replaying a burst.
-        const previous = index;
-        while (index < score.hits.length && score.hits[index] <= ms) index++;
-        if (index > previous && ms - score.hits[index - 1] < 62) {
+        const imperial = scene() === 'emperor';
+        const hits = imperial ? score.pins : score.hits;
+        if (hits !== lastHits || ms < lastMs) index = 0;
+        lastHits = hits;
+        while (index < hits.length && hits[index] <= ms) index++;
+        const hit = hits[index - 1];
+        if (hit > lastMs && ms - hit < 62) {
             const t = ms / duration;
-            needle.animate([{transform:'rotate(-8deg)'},{transform:'rotate(2deg)'},{transform:'rotate(0deg)'}],
-                {duration:Math.min(165, 65 + 105*t*t), easing:'ease-out'});
+            const gap = (hits[index] ?? duration) - hit;
+            const rebound = Math.min(165, 65 + 105*t*t);
+            const angle = imperial ? Math.min(8, 2.8 + gap * .055) : 8;
+            needle.animate([{transform:'rotate(-' + angle + 'deg)'},{transform:'rotate(' + angle / 4 + 'deg)'},{transform:'rotate(0deg)'}],
+                {duration:imperial ? Math.min(rebound, gap) : rebound, easing:'ease-out'});
         }
+        lastMs = ms;
         sync();
         requestAnimationFrame(step);
     };
+    document.addEventListener('visibilitychange', sync);
+    reducedMotion?.addEventListener?.('change', sync);
     spin.addEventListener?.('cancel', stop, { once: true });
     spin.addEventListener?.('finish', stop, { once: true });
     sync();

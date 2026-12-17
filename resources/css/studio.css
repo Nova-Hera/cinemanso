@@ -109,3 +109,15 @@
     .st-disc svg, .st-action { transition: none; }
     .st-focus:hover .st-disc svg, .st-action:hover { transform: none; }
 }
+
+.st-main { border-block:1px solid var(--cm-line); padding:14px 0; font-size:.92rem }
+.st-main > summary,.st-main > summary > span:first-child { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.st-main > summary { font-weight:650 }
+.st-main > summary > span + span { margin-left:auto; color:var(--cm-muted); font-weight:500 }
+.st-main > summary::after { content:'+'; font-size:18px }
+.st-main[open] > summary::after { content:'−' }
+.st-main-dot { width:9px; height:9px; background:var(--cm-accent); border-radius:50% }
+.st-main-info { display:grid; gap:10px; color:var(--cm-muted); margin-top:14px; max-width:80ch; overflow-wrap:anywhere }
+.st-main code { font-size:.87em; padding:2px 5px; background:var(--cm-glaze); color:var(--cm-text); border-radius:5px }
+.st-main a { color:var(--cm-accent); font-weight:650 }
+.st-main li { margin:6px 0 }

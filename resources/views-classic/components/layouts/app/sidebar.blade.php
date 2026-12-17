@@ -304,10 +304,9 @@
             wire:navigate>
             <x-app-logo hat />
         </a>
+
         <x-frontend-crown />
-
         <flux:spacer />
-
         <flux:navbar class="me-1.5 space-x-0.5 rtl:space-x-reverse py-0!">
             <flux:tooltip :content="__('Search')" position="bottom">
                 <flux:navbar.item as="button" class="!h-10 [&>div>svg]:size-5" icon="magnifying-glass"
@@ -325,8 +324,7 @@
             <button type="button" class="cursor-pointer rounded-lg p-1 hover:bg-zinc-200/60 dark:hover:bg-zinc-800">
                 <span class="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-lg">
                     @auth
-                    <img src="{{ asset('storage/' . (auth()->user()->profile_picture ?: 'default-profile.png')) }}"
-                        alt="{{ auth()->user()->name }}" class="h-full w-full object-cover rounded-lg" />
+                    <x-cm-avatar :user="auth()->user()" class="h-full w-full rounded-lg text-xs" />
                     @else
                     <span
                         class="flex h-full w-full items-center justify-center rounded-lg bg-neutral-200 text-black dark:bg-neutral-700 dark:text-white text-xs font-semibold">C</span>
@@ -339,8 +337,7 @@
                         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
                             <span class="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-lg">
                                 @auth
-                                <img src="{{ asset('storage/' . (auth()->user()->profile_picture ?: 'default-profile.png')) }}"
-                                    alt="{{ auth()->user()->name }}" class="h-full w-full object-cover rounded-lg" />
+                                <x-cm-avatar :user="auth()->user()" class="h-full w-full rounded-lg text-xs" />
                                 @else
                                 <span
                                     class="flex h-full w-full items-center justify-center rounded-lg bg-neutral-200 text-black dark:bg-neutral-700 dark:text-white">C</span>
@@ -426,11 +423,16 @@
                         <span class="sidebar-fade">Roleta</span>
                     </flux:navlist.item>
 
-                    {{-- Insira junto com os outros itens de navlist.group --}}
                     <flux:navlist.item icon="tv" :href="route('neko')" :current="request()->routeIs('neko')"
                         wire:navigate class="sidebar-nav-item">
                         <span class="sidebar-fade">Neko</span>
                     </flux:navlist.item>
+                    @endif
+
+                    @if(\App\Support\Studio::active())
+                        <flux:navlist.item icon="cog" :href="route('studio.index')" class="sidebar-nav-item">
+                            <span class="sidebar-fade">Estúdio de testes</span>
+                        </flux:navlist.item>
                     @endif
 
                     <div class="recent-divider">
@@ -441,29 +443,21 @@
                         <div class="recent-divider-line"></div>
                     </div>
 
-                    @php
-                    $recentItems = session('recent_items', []);
-                    $movieIds = array_column(array_filter($recentItems, fn($i) => $i['type'] === 'movie'), 'id');
-                    $userIds = array_column(array_filter($recentItems, fn($i) => $i['type'] === 'user'), 'id');
-                    $moviesMap = \App\Models\Movie::whereIn('id', $movieIds)->get()->keyBy('id');
-                    $usersMap = \App\Models\User::whereIn('id', $userIds)->get()->keyBy('id');
-                    @endphp
-                    @foreach ($recentItems as $item)
-                    @if ($item['type'] === 'movie' && isset($moviesMap[$item['id']]))
-                    @php $rm = $moviesMap[$item['id']]; @endphp
-                    <flux:navlist.item icon="film" :href="route('movies.show', $rm->slug)"
-                        :current="request()->routeIs('movies.show') && request()->route('movie')?->id === $rm->id"
-                        wire:navigate class="sidebar-nav-item">
-                        <span class="sidebar-fade">{{ $rm->title }}</span>
-                    </flux:navlist.item>
-                    @elseif ($item['type'] === 'user' && isset($usersMap[$item['id']]))
-                    @php $ru = $usersMap[$item['id']]; @endphp
-                    <flux:navlist.item icon="user" :href="route('users.show', $ru->username)"
-                        :current="request()->routeIs('users.show') && request()->route('user')?->id === $ru->id"
-                        wire:navigate class="sidebar-nav-item">
-                        <span class="sidebar-fade">{{ $ru->name }}</span>
-                    </flux:navlist.item>
-                    @endif
+                    @foreach (\App\Support\RecentEntries::items() as $entry)
+                        @php($item = $entry['model'])
+                        @if ($entry['type'] === 'movie')
+                            <flux:navlist.item icon="film" :href="route('movies.show', $item->slug)"
+                                :current="request()->routeIs('movies.show') && request()->route('movie')?->id === $item->id"
+                                wire:navigate class="sidebar-nav-item">
+                                <span class="sidebar-fade">{{ $item->title }}</span>
+                            </flux:navlist.item>
+                        @else
+                            <flux:navlist.item icon="user" :href="route('users.show', $item->username)"
+                                :current="request()->routeIs('users.show') && request()->route('user')?->id === $item->id"
+                                wire:navigate class="sidebar-nav-item">
+                                <span class="sidebar-fade">{{ $item->name }}</span>
+                            </flux:navlist.item>
+                        @endif
                     @endforeach
                 </flux:navlist.group>
             </flux:navlist>
@@ -477,8 +471,7 @@
                     class="sidebar-nav-item mt-2 flex items-center gap-2 rounded-md p-2 hover:bg-zinc-200/60 dark:hover:bg-zinc-800">
                     <span class="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-lg">
                         @auth
-                        <img src="{{ asset('storage/' . (auth()->user()->profile_picture ?: 'default-profile.png')) }}"
-                            alt="{{ auth()->user()->name }}" class="h-full w-full object-cover rounded-lg" />
+                        <x-cm-avatar :user="auth()->user()" class="h-full w-full rounded-lg text-xs" />
                         @else
                         <span
                             class="flex h-full w-full items-center justify-center rounded-lg bg-neutral-200 text-black dark:bg-neutral-700 dark:text-white">C</span>
@@ -500,9 +493,7 @@
                             <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
                                 <span class="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-lg">
                                     @auth
-                                    <img src="{{ asset('storage/' . (auth()->user()->profile_picture ?: 'default-profile.png')) }}"
-                                        alt="{{ auth()->user()->name }}"
-                                        class="h-full w-full object-cover rounded-lg" />
+                                    <x-cm-avatar :user="auth()->user()" class="h-full w-full rounded-lg text-xs" />
                                     @else
                                     <span
                                         class="flex h-full w-full items-center justify-center rounded-lg bg-neutral-200 text-black dark:bg-neutral-700 dark:text-white">C</span>
@@ -560,7 +551,7 @@
     {{ $slot }}
 
     <livewire:search-modal />
-    <livewire:new-movie-modal />
+    @auth <livewire:new-movie-modal /> @endauth
 
     @fluxScripts
 
@@ -593,6 +584,9 @@
 
             // Event delegation survives Livewire DOM morphing
             document.addEventListener('click', function(e) {
+                if (e.target.closest('#sidebarMobileBackdrop, .app-sidebar a')) {
+                    document.body.classList.remove('sidebar-mobile-open');
+                }
                 if (e.target.closest('#sidebarToggle')) {
                     setCollapsed(!document.body.classList.contains('sidebar-collapsed'), false);
                 }
@@ -607,8 +601,8 @@
                 document.body.classList.toggle('sidebar-mobile-open');
             });
 
-            document.getElementById('sidebarMobileBackdrop')?.addEventListener('click', function() {
-                document.body.classList.remove('sidebar-mobile-open');
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') document.body.classList.remove('sidebar-mobile-open');
             });
         }
     })();

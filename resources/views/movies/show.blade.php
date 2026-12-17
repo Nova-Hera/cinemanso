@@ -33,7 +33,11 @@
                 @if ($movie->genres)
                     <div class="cine-data">
                         @foreach ($movie->genres as $genre)
-                            <a wire:navigate href="{{ route('movies.index', ['genre' => $genre]) }}">{{ $genre }}</a>
+                            @if (in_array($genre, \App\Models\Movie::GENRES, true))
+                                <a wire:navigate href="{{ route('movies.index', ['genre' => $genre]) }}">{{ $genre }}</a>
+                            @else
+                                <span>{{ $genre }}</span>
+                            @endif
                         @endforeach
                     </div>
                 @endif
@@ -70,7 +74,7 @@
 
         <section class="cine-reviews" id="avaliacoes">
             <header class="cine-heading">
-                <h2>Avaliações <small>{{ $movie->reviews->count() }}</small></h2>
+                <h2>Avaliações <small class="rv-count">{{ $movie->reviews->count() }}</small></h2>
                 @auth
                     <button class="cine-cta" type="button" onclick="document.getElementById('cine-review').showModal()">
                         {{ $userReview ? 'Editar avaliação' : 'Avaliar filme' }}
@@ -95,20 +99,32 @@
                         </div>
                     @endif
                 </div>
-                @foreach ($movie->reviews->sortByDesc('updated_at') as $review)
-                    <article class="cine-opinion" id="review-{{ $review->user->username }}">
-                        <header>
-                            <a class="cine-person" href="{{ route('users.show', $review->user->username) }}" wire:navigate>
-                                <x-cm-avatar :user="$review->user" /> <strong>{{ $review->user->name }}</strong>
-                            </a>
-                            <span class="cine-grade">★ {{ number_format($review->rating, 1, ',', '') }}</span>
-                        </header>
-                        <x-rich-text :text="$review->content ?? ''" />
-                        <x-review-image :path="$review->image_path" />
-                    </article>
-                @endforeach
+                <div class="rv-feed" x-data="{
+                    order: 'recent',
+                    sort(value) {
+                        this.order = value;
+                        const list = this.$refs.reviews;
+                        const cards = Array.from(list.children);
+                        const sign = value === 'high' ? -1 : value === 'low' ? 1 : 0;
+                        cards.sort((a, b) => sign * (a.dataset.grade - b.dataset.grade) || a.dataset.position - b.dataset.position);
+                        cards.forEach(card => list.appendChild(card));
+                    }
+                }">
+                    @if($movie->reviews->count() > 1)
+                        <div class="rv-order" role="group" aria-label="Ordenar avaliações">
+                            @foreach(['recent' => 'Recentes', 'high' => 'Maiores notas', 'low' => 'Menores notas'] as $choice => $text)
+                                <button type="button" x-on:click="sort('{{ $choice }}')" :aria-pressed="order === '{{ $choice }}'">{{ $text }}</button>
+                            @endforeach
+                        </div>
+                    @endif
+                    <div class="rv-list" x-ref="reviews">
+                        @foreach ($movie->reviews->sortByDesc('updated_at') as $review)
+                            <x-review-card :review="$review" :author="$review->user" :movie="$movie" :position="$loop->index" />
+                        @endforeach
+                    </div>
+                </div>
             @else
-                <p class="cine-muted">Este filme ainda não tem avaliações.</p>
+                <p class="rv-empty">Este filme ainda não tem avaliações.</p>
             @endif
         </section>
     </article>

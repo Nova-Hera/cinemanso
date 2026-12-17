@@ -1,5 +1,3 @@
-@include('components.layouts.app.header')
-
 <x-layouts.app :title="'Editar review — ' . $review->movie->title">
     <div class="flex flex-col gap-6" style="max-width:36rem;">
 
@@ -12,7 +10,7 @@
             <h1 class="text-2xl font-bold tracking-tight mt-2">Editar review</h1>
         </div>
 
-        <form method="POST" action="{{ route('reviews.update', $review->id) }}" class="flex flex-col gap-4">
+        <form method="POST" enctype="multipart/form-data" action="{{ route('reviews.update', $review->id) }}" class="flex flex-col gap-4">
             @csrf
             @method('PUT')
 
@@ -27,14 +25,15 @@
 
             <x-review-editor
                 name="content"
-                :value="old('content', $review->content)"
+                :value="old('content', $review->content) ?? ''"
+                :existing-image="$review->image_path"
                 label="Review"
                 :rows="6"
                 :required="true"
             />
 
             @if ($errors->any())
-                <div class="text-sm text-red-500">
+                <div class="text-sm text-red-500" role="alert">
                     @foreach ($errors->all() as $error)
                         <p>{{ $error }}</p>
                     @endforeach
@@ -49,9 +48,7 @@
                 >
                     Salvar
                 </flux:button>
-                <a href="{{ route('movies.show', $review->movie->slug) }}" wire:navigate>
-                    <flux:button type="button" variant="ghost">Cancelar</flux:button>
-                </a>
+                <flux:button href="{{ route('movies.show', $review->movie->slug) }}" wire:navigate variant="ghost">Cancelar</flux:button>
             </div>
         </form>
 

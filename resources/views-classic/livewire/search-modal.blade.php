@@ -1,44 +1,3 @@
-<?php
-
-use App\Models\Movie;
-use App\Models\User;
-use Livewire\Attributes\On;
-use Livewire\Volt\Component;
-
-new class extends Component {
-    public bool $open = false;
-    public string $query = '';
-    public array $movies = [];
-    public array $users = [];
-
-    #[On('open-search')]
-    public function openModal(): void
-    {
-        $this->open = true;
-        $this->query = '';
-        $this->movies = [];
-        $this->users = [];
-    }
-
-    public function updatedQuery(): void
-    {
-        if (strlen(trim($this->query)) < 2) {
-            $this->movies = [];
-            $this->users = [];
-            return;
-        }
-
-        $q = '%' . $this->query . '%';
-        $this->movies = Movie::where('title', 'like', $q)->limit(5)->get(['id', 'title', 'slug', 'poster', 'status'])->toArray();
-        $this->users = User::where('name', 'like', $q)->orWhere('username', 'like', $q)->limit(5)->get(['id', 'name', 'username', 'profile_picture'])->toArray();
-    }
-
-    public function close(): void
-    {
-        $this->open = false;
-    }
-}; ?>
-
 <div>
     @if ($open)
         <div
@@ -58,7 +17,7 @@ new class extends Component {
                     />
                 </div>
 
-                @if(strlen(trim($query)) >= 2)
+                @if(mb_strlen(trim($query)) >= 2)
                     @if (empty($movies) && empty($users))
                         <div class="p-6 text-center text-sm text-zinc-400">Nenhum resultado encontrado.</div>
                     @else
@@ -69,11 +28,7 @@ new class extends Component {
                                     @foreach ($movies as $movie)
                                         <a href="{{ route('movies.show', $movie['slug']) }}" wire:navigate wire:click="close"
                                            class="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
-                                            @if ($movie['poster'])
-                                                <img src="{{ asset('storage/' . $movie['poster']) }}" alt="{{ $movie['title'] }}" class="h-10 w-7 rounded object-cover flex-shrink-0" />
-                                            @else
-                                                <div class="h-10 w-7 rounded bg-zinc-200 dark:bg-zinc-700 flex-shrink-0"></div>
-                                            @endif
+                                            <x-film-art :movie="$movie" class="h-10 w-7 rounded object-cover flex-shrink-0" />
                                             <span class="text-sm font-medium truncate flex-1">{{ $movie['title'] }}</span>
                                             @php
                                                 $sb = match($movie['status']) {
@@ -99,7 +54,7 @@ new class extends Component {
                                     @foreach ($users as $user)
                                         <a href="{{ route('users.show', $user['username']) }}" wire:navigate wire:click="close"
                                            class="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
-                                            <img src="{{ asset('storage/' . ($user['profile_picture'] ?: 'default-profile.png')) }}" alt="{{ $user['name'] }}" class="h-8 w-8 rounded-full object-cover flex-shrink-0" />
+                                            <x-cm-avatar :user="$user" class="h-8 w-8 rounded-full flex-shrink-0 text-xs" />
                                             <div class="min-w-0">
                                                 <p class="text-sm font-medium truncate">{{ $user['name'] }}</p>
                                                 <p class="text-xs text-zinc-400 truncate">{{ $user['username'] }}</p>

@@ -6,29 +6,19 @@ use \App\Http\Controllers;
 
 Route::get('/', [\App\Http\Controllers\HomeController::class, 'index'])->name('home');
 
-// The crown next to the logo switches between the classic and the Gem-Prime's Cut frontend.
-Route::get('frontend/{mode}', function (string $mode) {
-    $back = url()->previous();
-    // Livewire requests can leave their own endpoint as the previous URL.
-    $target = str_contains($back, '/livewire/') ? route('home') : $back;
+Route::post('interface', Controllers\InterfaceController::class)->name('interface.switch');
+Route::get('frontend/{mode}', [Controllers\InterfaceController::class, 'fromCrown'])
+    ->whereIn('mode', \App\Support\Frontend::MODES)->name('frontend.switch');
 
-    \App\Support\FrontendAnalytics::recordSwitch(request(), $mode);
-
-    return redirect()->to($target)
-        ->withCookie(cookie()->forever(\App\Support\Frontend::COOKIE, $mode, httpOnly: true));
-})->whereIn('mode', \App\Support\Frontend::MODES)->name('frontend.switch');
-
-// Keeps the frontend usage stats (time on each frontend) alive; sent with navigator.sendBeacon.
-Route::post('analytics/heartbeat', [\App\Http\Controllers\FrontendAnalyticsController::class, 'heartbeat'])
-    ->middleware('throttle:30,1')
-    ->name('analytics.heartbeat');
+Route::post('analytics/heartbeat', [Controllers\FrontendAnalyticsController::class, 'heartbeat'])
+    ->middleware('throttle:30,1')->name('analytics.heartbeat');
 
 Route::get('movies', function () {
     $status = request('status');
     $sort   = request('sort', 'title');
-    $genre  = request('genre');
+    $genre  = is_string(request('genre')) ? \App\Models\Movie::canonicalGenre(request('genre')) : null;
 
-    $query = \App\Models\Movie::with('reviews');
+    $query = \App\Models\Movie::query();
     if (in_array($status, ['watchlist', 'watching', 'watched'])) {
         $query->where('status', $status);
     }
@@ -37,6 +27,8 @@ Route::get('movies', function () {
         // Filtered in PHP: MariaDB's JSON_CONTAINS misses a genre stored with other escaping.
         $movies = $movies->filter(fn ($m) => $m->hasGenre($genre));
     }
+
+    $movies->load('reviews:id,movie_id,rating');
 
     $movies = match($sort) {
         'media' => $movies->sortByDesc(
@@ -93,8 +85,7 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('throttle:10,1')
         ->name('neko.reload');
 
-    // Admin-only (checked in the controller): classic vs Gem-Prime's Cut usage.
-    Route::get('admin/frontends', [\App\Http\Controllers\FrontendAnalyticsController::class, 'index'])
+    Route::get('admin/frontends', [Controllers\FrontendAnalyticsController::class, 'index'])
         ->name('admin.frontends');
 
     Volt::route('settings/profile', 'settings.profile')->name('settings.profile');

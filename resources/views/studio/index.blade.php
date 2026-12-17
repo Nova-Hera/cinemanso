@@ -1,5 +1,14 @@
 <x-layouts.app title="Estúdio de testes">
     @vite('resources/css/studio.css')
+    @if(\App\Support\CinemaMode::classic())
+        <script>
+            // The studio uses GPC. Start classic pages with a fresh stylesheet, even via search.
+            document.addEventListener('livewire:navigate', event => {
+                event.preventDefault();
+                location.assign(event.detail.url.href);
+            });
+        </script>
+    @endif
     @php
         $demo = auth()->id() === 1;
         $profile = auth()->user()?->username ?: 'testelocal';
@@ -48,6 +57,8 @@
         @if(session('studioMessage'))
             <p role="status" class="st-note">{{ session('studioMessage') }}</p>
         @endif
+
+        @include('studio.main-report')
 
         <section aria-labelledby="st-wheel-title" class="st-focus">
             <div class="st-disc" aria-hidden="true">

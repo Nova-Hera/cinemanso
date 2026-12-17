@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR" class="dark" @if(\App\Support\Frontend::emperor()) data-cinema-palette="emperor" @endif>
     <head>
         @include('partials.head')
     </head>
@@ -14,6 +14,7 @@
                     <x-app-logo hat />
                 </a>
                 {{ $slot }}
+                <div class="mt-6 text-center"><x-frontend-crown expanded /></div>
             </div>
         </main>
         @fluxScripts

@@ -18,24 +18,38 @@ class MovieController extends Controller
             fn ($score) => str_replace('.', ',', (string) $score), $scores
         ));
 
-        $totalRated = Movie::whereNotNull('rating')->count();
+        $ranking = null;
+        $genreRankings = [];
+        $genreTotals = [];
+        $genres = $movie->genres;
 
-        if ($movie->rating !== null) {
-            $ranking = Movie::whereNotNull('rating')->where('rating', '>', $movie->rating)->count() + 1;
-
-            // Ranked in PHP: MariaDB's JSON_CONTAINS misses a genre stored with other escaping.
-            $rated = Movie::whereNotNull('rating')->get(['id', 'rating', 'genres']);
-            $genreRankings = [];
-            $genreTotals   = [];
-            foreach (Movie::canonicalGenres($movie->genres) as $g) {
-                $inGenre = $rated->filter(fn (Movie $m) => $m->hasGenre($g));
-                $genreRankings[$g] = $inGenre->filter(fn (Movie $m) => (float) $m->rating > (float) $movie->rating)->count() + 1;
-                $genreTotals[$g]   = $inGenre->count();
+        if ($movie->rating !== null && $genres) {
+            // Compare canonical names in one pass, including legacy JSON with mixed escaping.
+            $totalRated = 0;
+            $ranking = 1;
+            $genreTotals = array_fill_keys($genres, 0);
+            $genreRankings = array_fill_keys($genres, 1);
+            $rated = Movie::whereNotNull('rating')->select('rating', 'genres')->cursor();
+            foreach ($rated as $other) {
+                ++$totalRated;
+                $higher = (float) $other->rating > (float) $movie->rating;
+                if ($higher) {
+                    ++$ranking;
+                }
+                foreach ($other->genres as $genre) {
+                    if (isset($genreTotals[$genre])) {
+                        ++$genreTotals[$genre];
+                        if ($higher) {
+                            ++$genreRankings[$genre];
+                        }
+                    }
+                }
             }
         } else {
-            $ranking       = null;
-            $genreRankings = [];
-            $genreTotals   = [];
+            $totalRated = Movie::whereNotNull('rating')->count();
+            if ($movie->rating !== null) {
+                $ranking = Movie::where('rating', '>', $movie->rating)->count() + 1;
+            }
         }
 
         $recent = session()->get('recent_items', []);

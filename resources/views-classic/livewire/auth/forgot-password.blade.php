@@ -1,27 +1,3 @@
-<?php
-
-use Illuminate\Support\Facades\Password;
-use Livewire\Attributes\Layout;
-use Livewire\Volt\Component;
-
-new #[Layout('components.layouts.auth')] class extends Component {
-    public string $email = '';
-
-    /**
-     * Send a password reset link to the provided email address.
-     */
-    public function sendPasswordResetLink(): void
-    {
-        $this->validate([
-            'email' => ['required', 'string', 'email'],
-        ]);
-
-        Password::sendResetLink($this->only('email'));
-
-        session()->flash('status', __('Um link de redefinição de senha será enviado se a conta existir.'));
-    }
-}; ?>
-
 <div class="flex flex-col gap-6">
     <x-auth-header :title="__('Forgot password')" :description="__('Insira seu email para receber um link de redefinição de senha')" />
 

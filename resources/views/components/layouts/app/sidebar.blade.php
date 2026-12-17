@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_','-',app()->getLocale()) }}">
+<html lang="{{ str_replace('_','-',app()->getLocale()) }}" @if(\App\Support\Frontend::emperor()) data-cinema-palette="emperor" class="dark" @endif>
 <head>@include('partials.head')</head>
 <body class="cm-app @christmas xmas @endchristmas">
 <x-christmas.snow/>
@@ -14,8 +14,10 @@
 <a href="#main" class="cm-skip">Ir ao conteúdo</a>
 <header class="cm-head">
     <div class="cm-bar">
-        <a href="{{ route('home') }}" wire:navigate><x-app-logo hat/></a>
-        <x-frontend-crown />
+        <div class="cut-brand">
+            <a href="{{ route('home') }}" wire:navigate><x-app-logo hat/></a>
+            <x-frontend-crown />
+        </div>
         <nav aria-label="Principal" class="cm-nav">
             @foreach($navigation as [$route,$icon,$label])
                 <a wire:navigate href="{{ route($route) }}" @if(request()->routeIs($route) || ($route === 'movies.index' && request()->routeIs('movies.*','reviews.*'))) aria-current="page" @endif>

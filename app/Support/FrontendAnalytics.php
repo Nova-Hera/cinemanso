@@ -6,7 +6,6 @@ use App\Models\FrontendEvent;
 use App\Models\FrontendStint;
 use App\Models\FrontendSwitch;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -22,8 +21,16 @@ class FrontendAnalytics
     private const BOTS = '/bot|crawl|spider|slurp|headless|lighthouse|preview/i';
     private const MOBILE = '/Mobi|Android|iPhone|iPad|iPod/i';
 
+    public static function enabled(): bool
+    {
+        return config('app.frontend_analytics') === true && !config('studio.enabled');
+    }
+
     public static function heartbeat(Request $request, string $frontend, bool $pageView): void
     {
+        if (!self::enabled()) {
+            return;
+        }
         $visitor = Visitor::id();
         if (!$visitor || preg_match(self::BOTS, (string) $request->userAgent())) {
             return;
@@ -33,7 +40,7 @@ class FrontendAnalytics
             $now = now();
             $stint = self::current($visitor);
 
-            if ($stint && $stint->frontend === $frontend
+            if ($stint && $stint->user_id === auth()->id() && $stint->frontend === $frontend
                 && $stint->last_seen_at->diffInSeconds($now) <= self::IDLE_GAP) {
                 $stint->active_seconds += (int) min(max($stint->last_seen_at->diffInSeconds($now), 0), self::BEAT);
             } else {
@@ -45,22 +52,24 @@ class FrontendAnalytics
                 ++$stint->page_views;
             }
             $stint->last_seen_at = $now;
-            $stint->user_id ??= auth()->id();
             $stint->save();
         });
     }
 
-    public static function recordSwitch(Request $request, string $to): void
+    public static function recordSwitch(Request $request, string $to, ?string $page = null): void
     {
+        if (!self::enabled()) {
+            return;
+        }
         $visitor = Visitor::id();
         $from = Frontend::mode();
         if (!$visitor || $from === $to) {
             return;
         }
 
-        self::safely(function () use ($request, $visitor, $from, $to) {
+        self::safely(function () use ($request, $visitor, $from, $to, $page) {
             $stint = self::current($visitor);
-            $seconds = $stint && $stint->frontend === $from ? $stint->active_seconds : null;
+            $seconds = $stint && $stint->user_id === auth()->id() && $stint->frontend === $from ? $stint->active_seconds : null;
             $stint?->update(['ended_by' => 'switch']);
 
             FrontendSwitch::create([
@@ -68,7 +77,7 @@ class FrontendAnalytics
                 'user_id'         => auth()->id(),
                 'from'            => $from,
                 'to'              => $to,
-                'page'            => self::page(url()->previous()),
+                'page'            => $page ? self::page($page) : null,
                 'seconds_on_from' => $seconds,
             ]);
 
@@ -78,6 +87,10 @@ class FrontendAnalytics
 
     public static function event(string $type): void
     {
+        if (!self::enabled() || !Visitor::id()) {
+            return;
+        }
+
         self::safely(fn () => FrontendEvent::create([
             'visitor_id' => Visitor::id(),
             'user_id'    => auth()->id(),
@@ -122,7 +135,7 @@ class FrontendAnalytics
             // not one of our routes
         }
 
-        return Str::limit((string) parse_url($url, PHP_URL_PATH), 250, '');
+        return null;
     }
 
     private static function safely(callable $write): void

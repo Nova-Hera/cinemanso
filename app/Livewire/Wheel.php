@@ -30,6 +30,7 @@ class Wheel extends Component
 
     private const RESULT_WINDOW_MIN = 10;   // how long the result card + winning layout stays shown
     private const SPIN_SECONDS = 16;
+    private const PRESENCE_SECONDS = 12;
     public int $elapsedMs = 0;
 
     private array $palette = [
@@ -39,7 +40,20 @@ class Wheel extends Component
 
     public function mount(): void
     {
-        $this->heartbeat(true);
+        // A mode switch remounts Livewire. Only carry a live vote through that one redirect.
+        $switch = session()->pull('cinema.wheel.switch');
+        $cutoff = now()->subSeconds(self::PRESENCE_SECONDS);
+        $resume = $switch && $switch['user'] === auth()->id()
+            && $switch['at'] >= $cutoff->getTimestamp()
+            && DB::table('wheel_votes')->where('user_id', auth()->id())
+                ->where('heartbeat_at', '>=', $cutoff)->exists();
+        if ($resume) {
+            $this->dismissedDrawId = session('cinema.wheel.dismissed');
+        } else {
+            session()->forget('cinema.wheel.dismissed');
+        }
+
+        $this->heartbeat(!$resume);
         $this->publish(new WheelStateChanged());   // tell the others someone joined
         $this->refresh();
     }
@@ -58,6 +72,7 @@ class Wheel extends Component
     {
         if ($this->drawId === $drawId) {
             $this->dismissedDrawId = $drawId;
+            session()->put('cinema.wheel.dismissed', $drawId);
         }
         $this->poll();
     }
@@ -120,7 +135,7 @@ class Wheel extends Component
     /** Who is in the room and who is ready — the cheap half of refresh(). */
     private function loadPresence(): void
     {
-        $cutoff = now()->subSeconds(12);
+        $cutoff = now()->subSeconds(self::PRESENCE_SECONDS);
 
         $votes = DB::table('wheel_votes')
             ->join('users', 'users.id', '=', 'wheel_votes.user_id')

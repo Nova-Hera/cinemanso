@@ -1,23 +1,12 @@
 <x-layouts.app :title="$movie->title">
     <div class="flex flex-col gap-8">
 
-        <div style="display:flex; gap:2.5rem; align-items:flex-start;">
+        <div class="flex flex-col sm:flex-row gap-6 sm:gap-10 items-start">
 
-            <div style="flex-shrink:0; width:8rem;">
+            <div class="w-full sm:w-32 shrink-0 wrap-anywhere">
                 <div style="width:8rem; height:12rem; overflow:hidden; border:1px solid rgb(255 255 255)"
-                    class="dark:border-zinc-700">
-                    @if ($movie->poster)
-                    <img src="{{ asset('storage/' . $movie->poster) }}" alt="{{ $movie->title }}"
-                        style="width:100%; height:100%; object-fit:cover" />
-                    @else
-                    <div class="w-full h-full bg-zinc-800 flex items-center justify-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-zinc-600" fill="none"
-                            viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
-                        </svg>
-                    </div>
-                    @endif
+                    class="mx-auto dark:border-zinc-700">
+                    <x-film-art :movie="$movie" class="h-full w-full object-cover" loading="eager" />
                 </div>
 
                 <dl class="mt-4 space-y-2 text-sm">
@@ -36,6 +25,20 @@
                         <dd class="text-zinc-800 dark:text-zinc-200">
                             {{ $movie->watched_at ? $movie->watched_at->format('d/m/Y') : '—' }}</dd>
                     </div>
+                    @if ($movie->genres)
+                    <div>
+                        <dt class="text-xs font-semibold tracking-wide text-zinc-500 dark:text-zinc-400">GÊNEROS</dt>
+                        <dd class="text-zinc-800 dark:text-zinc-200">
+                            @foreach ($movie->genres as $genre)
+                                @if (in_array($genre, \App\Models\Movie::GENRES, true))
+                                    <a wire:navigate class="hover:underline" href="{{ route('movies.index', ['genre' => $genre]) }}">{{ $genre }}</a>{{ $loop->last ? '' : ', ' }}
+                                @else
+                                    {{ $genre }}{{ $loop->last ? '' : ', ' }}
+                                @endif
+                            @endforeach
+                        </dd>
+                    </div>
+                    @endif
                     @if ($movie->description)
                     <div class="pt-1">
                         <dt class="text-xs font-semibold tracking-wide text-zinc-500 dark:text-zinc-400">SINOPSE</dt>
@@ -104,7 +107,7 @@
                 @endif
             </div>
 
-            <div class="flex-1 min-w-0 flex flex-col gap-6">
+            <div class="w-full sm:flex-1 min-w-0 flex flex-col gap-6 wrap-anywhere">
 
                 @php
                 $medalColor = fn ($r) => $r == 1 ? 'color:rgb(190,160,0)' : ($r == 2 ? 'color:rgb(192,192,192)' : ($r ==
@@ -127,12 +130,12 @@
                         @auth
                         <div class="ml-auto flex-shrink-0">
                             <flux:button size="sm" icon="pencil-square" variant="ghost" inset
-                                onclick="Livewire.dispatch('open-edit-movie')" />
+                                aria-label="Editar filme" onclick="Livewire.dispatch('open-edit-movie')" />
                         </div>
                         @endauth
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        @if ($ranking !== null)
+                        @if ($ranking !== null && $movie->reviews->isNotEmpty())
                         <div class="text-base text-zinc-500 dark:text-zinc-400 flex-shrink-0">
                             Ranqueado
                             @if ($medalColor($ranking))
@@ -149,13 +152,11 @@
                         @if ($movie->addedBy)
                         <a href="{{ route('users.show', ['user' => $movie->addedBy->username]) }}"
                             title="Adicionado por {{ $movie->addedBy->name }}" class="ml-auto flex-shrink-0">
-                            <img src="{{ asset('storage/' . ($movie->addedBy->profile_picture ?: 'default-profile.png')) }}"
-                                alt="{{ $movie->addedBy->name }}"
-                                class="h-7 w-7 rounded-full object-cover" />
+                            <x-cm-avatar :user="$movie->addedBy" class="h-7 w-7 rounded-full text-xs font-semibold" />
                         </a>
                         @endif
                     </div>
-                    @if (!empty($genreRankings))
+                    @if (!empty($genreRankings) && $movie->reviews->isNotEmpty())
                     <div class="text-sm text-zinc-500 dark:text-zinc-400 flex flex-wrap gap-x-2 gap-y-0.5">
                         @foreach ($genreRankings as $g => $rank)
                         <span>Em {{ $g }}:
@@ -171,8 +172,8 @@
                     </div>
                     @endif
                 </div>
-                @if ($media !== null)
-                <div style="display:flex; justify-content:space-between; padding:1rem 0; border-bottom:1px solid rgb(228 228 231);"
+                @if ($movie->reviews->isNotEmpty())
+                <div style="display:flex; flex-wrap:wrap; gap:0.75rem; justify-content:space-between; padding:1rem 0; border-bottom:1px solid rgb(228 228 231);"
                     class="dark:border-zinc-700">
                     <div class="text-center">
                         <div class="text-4xl font-bold tabular-nums" style="color:rgb(23,221,98)">
@@ -183,7 +184,7 @@
                     </div>
                     <div class="text-center">
                         <div class="text-4xl font-bold tabular-nums" style="color:rgb(23,221,98)">
-                            {{ rtrim(rtrim(number_format($media, 2, '.', ''), '0'), '.') }}
+                            {{ rtrim(rtrim(number_format($media ?? $movie->reviews->avg('rating'), 2, '.', ''), '0'), '.') }}
                         </div>
                         <div class="text-xs font-semibold tracking-wide text-zinc-500 dark:text-zinc-400 mt-1">MÉDIA
                         </div>
@@ -202,101 +203,64 @@
                 </div>
                 @endif
 
-                <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
-
+                <div id="avaliacoes" class="flex items-center gap-4 flex-wrap">
                     @auth
-                    <div x-data="{ showCreateForm: false, showEditForm: false }">
+                    <flux:button onclick="document.getElementById('classic-review').showModal()"
+                        style="{{ $userReview ? '' : 'background:rgb(0,123,24);color:#fff;border:none' }}"
+                        class="hover:opacity-90 transition-opacity">
+                        {{ $userReview ? 'Editar review' : 'Nova review' }}
+                    </flux:button>
 
-                        @if ($userReview === null)
-                        <flux:button @click="showCreateForm = true"
-                            style="background:rgb(0,123,24);color:#fff;border:none"
-                            class="hover:opacity-90 transition-opacity">
-                            Nova review
-                        </flux:button>
-                        @else
-                        <flux:button @click="showEditForm = true">
-                            Editar review
-                        </flux:button>
-                        @endif
-
-                        <div class="fixed inset-0 bg-black/50 z-40" x-cloak x-show="showCreateForm || showEditForm"
-                            x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
-                            x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-150"
-                            x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-                            @click="showCreateForm = false; showEditForm = false">
-                        </div>
-
-                        @if ($userReview === null)
-                        <div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50
-                                    w-full max-w-md rounded-xl border border-zinc-200 dark:border-zinc-700
-                                    bg-white dark:bg-zinc-900 p-6 shadow-xl" style="max-height:90vh; overflow-y:auto;" x-cloak x-show="showCreateForm"
-                            x-transition:enter="transition ease-out duration-200"
-                            x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
-                            x-transition:leave="transition ease-in duration-150"
-                            x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
-                            @click.stop>
+                    <dialog id="classic-review" aria-labelledby="classic-review-title"
+                        class="m-auto w-full max-w-md rounded-xl border border-zinc-200 dark:border-zinc-700
+                               bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xl backdrop:bg-black/50"
+                        style="max-height:90vh; overflow-y:auto;" x-data x-on:click.self="$el.close()"
+                        @if ($errors->any()) x-init="$el.showModal()" @endif>
+                        <div class="p-6">
                             <div class="flex items-center justify-between mb-4">
-                                <h3 class="text-lg font-semibold">Escrever review</h3>
-                                <flux:button size="sm" icon="x-mark" variant="ghost" inset
-                                    @click="showCreateForm = false" />
+                                <h3 id="classic-review-title" class="text-lg font-semibold">{{ $userReview ? 'Editar review' : 'Escrever review' }}</h3>
+                                <flux:button size="sm" icon="x-mark" variant="ghost" inset aria-label="Fechar"
+                                    onclick="this.closest('dialog').close()" />
                             </div>
-                            <form method="POST" action="{{ route('reviews.store') }}" enctype="multipart/form-data"
-                                style="display:flex; flex-direction:column; gap:1.5rem;">
+                            <form method="POST" enctype="multipart/form-data" class="flex flex-col gap-6"
+                                action="{{ $userReview ? route('reviews.update', $userReview->id) : route('reviews.store') }}">
                                 @csrf
-                                <input type="hidden" name="movie_id" value="{{ $movie->id }}">
+                                @if ($userReview)
+                                    @method('PUT')
+                                @else
+                                    <input type="hidden" name="movie_id" value="{{ $movie->id }}">
+                                @endif
                                 <flux:input type="number" name="rating" max="10" min="0" step="0.1" label="Nota"
-                                    placeholder="8.5" required />
-                                <x-review-editor name="content" placeholder="O que você achou?" label="Review" :required="true" />
+                                    placeholder="8.5" :value="old('rating', $userReview?->rating)" required />
+                                <x-review-editor name="content" :value="old('content', $userReview?->content) ?? ''"
+                                    label="Review" :required="true" :existing-image="$userReview?->image_path" />
+                                @if ($errors->any())
+                                    <div role="alert" class="text-sm text-red-500">
+                                        @foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+                                    </div>
+                                @endif
                                 <flux:button type="submit" variant="primary" class="w-full"
-                                    style="background:rgb(0,123,24);color:#fff;border:none">Publicar</flux:button>
+                                    style="background:rgb(0,123,24);color:#fff;border:none">
+                                    {{ $userReview ? 'Salvar' : 'Publicar' }}
+                                </flux:button>
                             </form>
                         </div>
-                        @endif
-
-                        @if ($userReview !== null)
-                        <div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50
-                                    w-full max-w-md rounded-xl border border-zinc-200 dark:border-zinc-700
-                                    bg-white dark:bg-zinc-900 p-6 shadow-xl" style="max-height:90vh; overflow-y:auto;" x-cloak x-show="showEditForm"
-                            x-transition:enter="transition ease-out duration-200"
-                            x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
-                            x-transition:leave="transition ease-in duration-150"
-                            x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
-                            @click.stop>
-                            <div class="flex items-center justify-between mb-4">
-                                <h3 class="text-lg font-semibold">Editar review</h3>
-                                <flux:button size="sm" icon="x-mark" variant="ghost" inset
-                                    @click="showEditForm = false" />
-                            </div>
-                            <form method="POST" action="{{ route('reviews.update', $userReview->id) }}" enctype="multipart/form-data"
-                                style="display:flex; flex-direction:column; gap:1.5rem;">
-                                @csrf
-                                @method('PUT')
-                                <flux:input type="number" name="rating" max="10" min="0" step="0.1" label="Nota"
-                                    :value="$userReview->rating" required />
-                                <x-review-editor name="content" :value="$userReview->content" label="Review" :required="true" :existing-image="$userReview->image_path" />
-                                <flux:button type="submit" variant="primary" class="w-full"
-                                    style="background:rgb(0,123,24);color:#fff;border:none">Salvar</flux:button>
-                            </form>
-                        </div>
-                        @endif
-
-                    </div>
+                    </dialog>
 
                     <livewire:edit-movie-modal :movie="$movie" />
+                    @else
+                    <a href="{{ route('login') }}" wire:navigate class="text-sm font-semibold text-green-700 dark:text-green-400 hover:underline">Entrar para avaliar</a>
                     @endauth
-
                 </div>
 
                 @if ($movie->reviews->isNotEmpty())
                 <div class="flex flex-col gap-3">
                     @foreach ($movie->reviews as $review)
-                    <div class="rounded-lg border border-zinc-200 dark:border-zinc-700
+                    <div id="review-{{ $review->user->username }}" class="scroll-mt-24 rounded-lg border border-zinc-200 dark:border-zinc-700
                                 bg-white dark:bg-zinc-900 p-4 border-l-4" style="border-left-color:rgb(0,123,24)">
                         <div class="flex items-center justify-between mb-2">
                             <div class="flex items-center gap-2">
-                                <img src="{{ asset('storage/' . ($review->user->profile_picture ?: 'default-profile.png')) }}"
-                                    alt="{{ $review->user->name }}"
-                                    class="h-7 w-7 rounded-full object-cover flex-shrink-0" />
+                                <x-cm-avatar :user="$review->user" class="h-7 w-7 rounded-full text-xs font-semibold shrink-0" />
                                 <span class="font-semibold text-sm"><a
                                         href="{{route('users.show',['user'=>$review->user->username])}}">{{ $review->user->name }}</a></span>
                             </div>

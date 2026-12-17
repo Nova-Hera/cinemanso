@@ -1,0 +1,25 @@
+.cm-screen {
+    position:relative;
+    width:100%;
+    aspect-ratio:16/9;
+    isolation:isolate;
+    background:#09080d;
+    border-radius:18px;
+    overflow:hidden;
+    box-shadow:0 14px 50px #08051327;
+}
+.cm-screen:fullscreen { aspect-ratio:auto; border-radius:0; }
+.cm-playbar {
+    position:absolute; inset:auto 0 0;
+    display:flex;
+    align-items:center;
+    gap:clamp(6px,1.5vw,18px);
+    color:#fff6ea;
+    background:linear-gradient(transparent,#100b1bef);
+    padding:36px clamp(10px,2vw,24px) clamp(8px,1.5vw,22px);
+    font-size:.84rem;
+    font-variant-numeric:tabular-nums;
+}
+.cm-playbar button { display:grid; place-items:center; width:44px; height:44px; cursor:pointer; }
+.cm-playbar button:hover { color:#ffb085; }
+.cm-playbar input { flex:1; min-width:0; cursor:pointer; accent-color:#ff754f; }

@@ -4,10 +4,11 @@
         picker: false,
         theme: localStorage.getItem('cinemanso.wheel.theme') || 'auto',
         get scene() {
-            return ['cinema','christmas','orbit','adaptation'].includes(this.theme) ? this.theme : this.$root.dataset.season;
+            if (['cinema','christmas','orbit','adaptation','emperor'].includes(this.theme)) return this.theme;
+            return document.documentElement.dataset.cinemaPalette === 'emperor' ? 'emperor' : this.$root.dataset.season;
         },
         get sceneLabel() {
-            return { cinema: 'Cinema', christmas: 'Natal', orbit: 'Órbita', adaptation: 'Adaptação' }[this.scene];
+            return { cinema: 'Cinema', christmas: 'Natal', orbit: 'Órbita', adaptation: 'Adaptação', emperor: 'Imperador' }[this.scene];
         },
         choose(value) {
             const previous = this.scene;
@@ -15,6 +16,7 @@
             this.picker = false;
             if (this.scene !== previous) {
                 this.stopSound?.();
+                this.releaseChain();
                 this.initMusic();
                 this.syncCue();
             }
@@ -51,9 +53,31 @@
         unlockMusic: null,
         spinAudioTimer: null,
         cuePlayed: false,
+        reducedSpin: false,
+        releaseChain() {
+            this.$refs.imperialChain?.getAnimations().forEach(a => a.cancel());
+            this.$refs.imperialGlow?.getAnimations().forEach(a => a.cancel());
+        },
+        sealChain() {
+            if (this.scene !== 'emperor' || this.reducedSpin || document.hidden || !this.$root.isConnected
+                || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            // One small recoil, then settle at the very same link. The pointer never shifts.
+            this.$refs.imperialChain?.animate([
+                { transform:'rotate(0)' }, { transform:'rotate(-1.4deg)', offset:.14 },
+                { transform:'rotate(.55deg)', offset:.36 }, { transform:'rotate(-.16deg)', offset:.65 },
+                { transform:'rotate(0)' }
+            ], { duration:510, easing:'ease-out' });
+            this.$refs.imperialGlow?.animate([
+                { opacity:0 }, { opacity:.9, offset:.08 }, { opacity:.26, offset:.45 }, { opacity:0 }
+            ], { duration:820, easing:'ease-out' });
+            if (this.muted || this.cuePlayed || !window.cinemaEffects) return;
+            this.cuePlayed = true;
+            this.stopSound = window.cinemaEffects.flourish('emperor', '');
+        },
         syncCue(spin) {
             clearTimeout(this.spinAudioTimer);
-            if (this.muted || !this.spinning || this.cuePlayed || !window.cinemaEffects) return;
+            // The imperial cue and its recoil share the disc's actual finish event.
+            if (this.scene === 'emperor' || this.muted || this.reducedSpin || !this.spinning || this.cuePlayed || !window.cinemaEffects) return;
             spin ??= this.$refs.disc?.getAnimations().find(a => a.id === 'wheel-spin');
             if (!spin) return;
             const cue = window.cinemaEffects.cueTime(this.scene, spin.effect.getTiming().duration);
@@ -76,6 +100,12 @@
             this.rotation = Number(initial.rotation);
             this.$wire.$watch('drawId', id => {
                 if (id) return;
+                this.spinTrack?.stop();
+                clearTimeout(this.spinAudioTimer);
+                this.$refs.disc?.getAnimations().find(a => a.id === 'wheel-spin')?.cancel();
+                this.spinning = false;
+                this.releaseChain();
+                this.stopSound?.();
                 this.showResult = false;
                 this.rotation = 0;
                 this.animatedDrawId = null;
@@ -90,6 +120,8 @@
             });
         },
         destroy() {
+            this.releaseChain();
+            this.$refs.disc?.getAnimations().find(a => a.id === 'wheel-spin')?.cancel();
             this.spinTrack?.stop();
             clearTimeout(this.spinAudioTimer);
             this.stopSound?.();
@@ -103,6 +135,7 @@
             if (detail.drawId != null && detail.drawId === this.animatedDrawId) return;
             const wheel = this.$refs.disc;
             if (!wheel) return;
+            this.releaseChain();
             this.animatedDrawId = detail.drawId ?? this.animatedDrawId;
             this.showResult = false;
             this.spinning = true;
@@ -118,7 +151,9 @@
             const delta = ((-detail.targetAngle - start) % 360 + 360) % 360;
             const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
             const distance = (reduced ? 0 : 12 * 360) + delta;
-            this.rotation = start + distance;
+            // Keep the pointer off the winner until the shared reveal, even without motion.
+            this.reducedSpin = reduced;
+            this.rotation = reduced ? start : start + distance;
 
             // Accelerate for 10%, then coast to a stop over 90%. Both curves
             // meet at 2.5 times the mean speed, with zero speed at either end.
@@ -129,20 +164,23 @@
                 { transform: rotate(start), easing: 'cubic-bezier(.333333,0,.666667,.333333)' },
                 { transform: rotate(start + distance / 8), offset: 0.1, easing: 'cubic-bezier(.333333,.857143,.666667,1)' },
                 { transform: rotate(this.rotation) },
-            ], { id: 'wheel-spin', duration: reduced ? 250 : this.spinDuration });
-            const elapsed = reduced ? 0 : Math.min(this.spinDuration - 1, Math.max(0, Number(detail.elapsedMs) || 0));
+            ], { id: 'wheel-spin', duration: this.spinDuration });
+            const elapsed = Math.min(this.spinDuration - 1, Math.max(0, Number(detail.elapsedMs) || 0));
             if (elapsed) spin.currentTime = elapsed;
             if (!reduced) window.cinemaEffects?.adaptationMotion(spin, this.$refs.adaptRing, this.$refs.adaptLight);
             this.spinTrack?.stop();
             this.cuePlayed = false;
             this.spinTrack = reduced ? null : window.cinemaEffects?.follow(
                 spin, this.$refs.needle, start, distance, this.$wire.segments,
-                () => this.muted || this.cuePlayed ? null : this.scene
+                () => this.muted || this.cuePlayed ? null : this.scene,
+                () => this.scene
             );
             spin.onfinish = () => {
                 if (detail.drawId != null && this.animatedDrawId !== detail.drawId) return;
+                if (reduced) this.rotation = (start + distance) % 360;
                 this.spinning = false;
                 this.showResult = true;
+                this.sealChain();
             };
             this.stopSound?.();
             this.syncCue(spin);
@@ -234,6 +272,7 @@
             <p>São necessárias pelo menos duas pessoas. Clique no centro para confirmar. Quando a última pessoa confirmar, a roleta gira.</p>
             <h3>Confira o resultado</h3>
             <p>O filme escolhido passa para “Assistindo”. Toque em “Próxima” para montar o disco com os filmes restantes. Quem ficou sem ganhar recebe mais chances nos próximos giros.</p>
+            <p x-show="scene === 'emperor'" x-cloak><a style="text-decoration:underline;text-underline-offset:3px" href="{{ asset('audio/imperador.txt') }}" target="_blank" rel="noopener">Créditos do som de Imperador ↗</a></p>
         </article>
     </dialog>
 
@@ -269,6 +308,12 @@
                                 <path class="cw-slice cw-tone-{{ $swatches[$seg['color']] }}" d="{{ $seg['path'] }}" fill="{{ $seg['color'] }}" stroke="#ffddae" stroke-opacity=".52" stroke-width=".9"/>
                             @endforeach
                             <circle cx="200" cy="200" r="180" fill="url(#cw-depth)"/>
+                            {{-- Half a pin from the needle at rest, matching spinScore. --}}
+                            <g class="ci-pins" fill="url(#ci-brass)" stroke="#342815" stroke-width=".85">
+                                @for ($pin = 0; $pin < 24; $pin++)
+                                    <circle cx="200" cy="30" r="2.35" transform="rotate({{ ($pin + .5) * 15 }} 200 200)"/>
+                                @endfor
+                            </g>
                             @foreach ($segments as $seg)
                                 @if ($seg['showText'])
                                     <text text-anchor="middle" font-size="{{ $seg['fontSize']+1 }}" font-weight="700" fill="#fff9ee"
@@ -288,14 +333,28 @@
                         </g>
                     </svg>
                     <x-wheel.adaptation/>
+                    <x-wheel.emperor/>
                     <svg class="cw-needle" x-ref="needle" viewBox="0 0 48 64" aria-hidden="true">
                         <path d="M24 60C18 46 4 29 4 20a20 18 0 1 1 40 0C44 30 30 46 24 60Z" fill="url(#cw-metal)" stroke="#ffddab" stroke-width="2"/>
                         <path d="M24 54V11H9Q7 20 12 30Z" fill="#ffe1a1"/>
                         <circle cx="24" cy="20" r="11" fill="#572233" stroke="#ffdf9c" stroke-width="2"/>
                         <circle cx="24" cy="20" r="6" fill="#ff9461"/>
+                        <g class="ci-jewel">
+                            <path d="M24 2 42 20 24 60 6 20Z" fill="url(#ci-gilt)" stroke="#f9de97" stroke-width="1.7"/>
+                            <path d="M24 29 38 21 24 55Z" fill="#826131"/>
+                            <path d="M24 29 10 21 24 55Z" fill="#fff0bc"/>
+                            <path d="M24 5 39 20 24 38 9 20Z" fill="#062c1f" stroke="#fff0bd" stroke-width="1.3"/>
+                            <path d="M24 8 24 20 12 20Z" fill="#8ef3c2"/>
+                            <path d="M24 8 36 20H24Z" fill="#329866"/>
+                            <path d="M12 20H24V34Z" fill="#1d815a"/>
+                            <path d="M36 20H24V34Z" fill="#10543f"/>
+                            <path d="M24 13 30 20 24 28 18 20Z" fill="#28bd7f"/>
+                            <path d="M19 19 24 13 27 16Z" fill="#d0ffe3"/>
+                        </g>
                     </svg>
                     <button type="button" class="cw-hub" x-on:click="centerClick()" :disabled="spinning || {{ $remaining === 0 ? 'true' : 'false' }}" wire:loading.attr="disabled" wire:target="clickCenter,prepareNext">
                         <x-cm-icon name="shuffle"/>
+                        <x-wheel.crown/>
                         <svg class="ca-seal" viewBox="0 0 48 48" fill="none" stroke="currentColor" aria-hidden="true">
                             <circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="4"/>
                             @for($i = 0; $i < 8; $i++)

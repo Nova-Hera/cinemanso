@@ -1,9 +1,30 @@
 @import "tailwindcss";
-@source "../views-classic";
 @source "../views";
+@source "../views-classic";
 @source "../../app";
 @import "../../vendor/livewire/flux/dist/flux.css";
 @import "../../shared/image-cropper/image-cropper.css";
+
+@import "./interface.css";
+@import "./screen.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Shared controls keep the original green and zinc palette. */
+:root { --cm-accent:rgb(0,123,24); --cm-line:#e4e4e7; --cm-muted:#52525b }
+.dark { --cm-line:#3f3f46; --cm-accent:#29dd6a; --cm-muted:#b2b2bb }
+.cine-link { color:var(--cm-accent); font-weight:600; cursor:pointer }
+.cine-modal { z-index:80; padding:1.5rem 1rem }
+.cine-modal [type=submit] { background:#007b18 !important; color:#fff !important }
+.cm-avatar { position:relative; display:inline-grid; place-items:center; overflow:hidden; color:white; background:var(--avatar) }
+.cm-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.cm-empty-art { display:grid; place-items:center; background:#27272a; color:#a1a1aa }
+.cm-empty-art svg { width:min(100%,3rem) }
+.cm-empty-art span { display:none }
+.cm-theatre__note { margin-top:1rem; color:var(--cm-muted); font-size:.875rem }
+@media (max-width:480px) {
+    [data-flux-header] a:has(.xmas-display) { margin-inline-end:0 }
+    [data-flux-header] .xmas-display { display:none }
+}
 
 /* Recorte de imagem (shared/image-cropper) com a paleta do app: zinc + verde das notas. */
 .ic-root {
@@ -163,3 +184,5 @@ body.xmas [data-flux-main] h1 { font-weight: 700; letter-spacing: 0.01em; }
     background-color: #27272a;
     color: #fafafa;
 }
+/* Studio poster art includes its title. Keep the caption accessible without printing it twice. */
+img[src^="data:image/svg+xml"] ~ .classic-caption { clip-path:inset(50%); pointer-events:none }

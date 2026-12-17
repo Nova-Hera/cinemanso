@@ -23,8 +23,9 @@ class AudioContext {
     }
     createBuffer(channels, size) { return { getChannelData: () => new Float32Array(size) }; }
 }
-globalThis.document = { addEventListener() {} };
-globalThis.window = { AudioContext };
+globalThis.document = new EventTarget();
+const reducedMotion = Object.assign(new EventTarget(), { matches: false });
+globalThis.window = { AudioContext, matchMedia: () => reducedMotion };
 const played = [], starts = [], stops = [];
 let pending;
 globalThis.Audio = class {
@@ -42,6 +43,7 @@ beforeEach(() => {
     notes.length = mp3.length = played.length = starts.length = stops.length = 0;
     guizos = silenced = paused = 0;
     pending = undefined;
+    document.hidden = reducedMotion.matches = false;
 });
 const { spinProgress } = await import('../resources/js/wheel-effects.js');
 const { flourish, follow } = window.cinemaEffects;
@@ -216,4 +218,120 @@ test('trocas de tema, silêncio e retorno respeitam a posição do disco', async
     assert.equal(stops.length, 4);
     assert.equal(starts.length, 4);
     context.currentTime = 0;
+});
+
+test('Imperador fecha a corrente sem MP3 e silencia o impacto apenas uma vez', () => {
+    const stop = flourish('emperor', 'spin.mp3');
+    assert.equal(guizos, 1);
+    assert.deepEqual(starts, [0]);
+    assert.deepEqual(mp3, []);
+    assert.equal(notes.length, 0);
+    stop();
+    stop();
+    assert.equal(silenced, 1);
+    assert.equal(stops.length, 1);
+});
+
+test('Imperador acompanha pausa, retorno, redução de movimento e cancelamento', () => {
+    let frame;
+    globalThis.requestAnimationFrame = callback => { frame = callback; };
+    const spin = { playState:'running', currentTime:14100, effect:{ getTiming:() => ({duration:16000}) } };
+    const needle = { isConnected:true, animate() {} };
+    const track = follow(spin, needle, 0, 4450, [{centerAngle:90}, {centerAngle:270}], () => 'emperor');
+    assert.deepEqual(starts, [14.1]);
+    spin.playState = 'paused';
+    frame();
+    assert.equal(stops.length, 1);
+    spin.playState = 'running';
+    spin.currentTime = 14950;
+    frame();
+    assert.deepEqual(starts, [14.1, 14.95]);
+    reducedMotion.matches = true;
+    frame();
+    assert.equal(stops.length, 2);
+    flourish('emperor', '');
+    reducedMotion.matches = false;
+    document.hidden = true;
+    flourish('emperor', '');
+    document.hidden = false;
+    track.stop();
+    frame();
+    assert.deepEqual(starts, [14.1, 14.95]);
+});
+
+test('ocultar a aba corta a trilha e a cauda imperial, sem repetir o estrondo ao voltar', () => {
+    globalThis.requestAnimationFrame = () => {};
+    const spin = { playState:'running', currentTime:15400, effect:{ getTiming:() => ({duration:16000}) } };
+    const track = follow(spin, {isConnected:true}, 0, 4410, [], () => 'emperor');
+    const hide = hidden => {
+        document.hidden = hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+    };
+    hide(true);
+    assert.equal(stops.length, 1);
+    spin.currentTime = 15700;
+    hide(false);
+    assert.deepEqual(starts, [15.4, 15.7]);
+    track.stop();
+    const cancel = flourish('emperor', '');
+    hide(true);
+    hide(false);
+    cancel();
+    assert.equal(stops.length, 3);
+    assert.deepEqual(starts, [15.4, 15.7, 0]);
+});
+
+test('um contexto de áudio encerrado pode ser recriado', async () => {
+    const {getContext} = await import('../resources/js/xmas-jingle.js');
+    const old = getContext();
+    old.state = 'closed';
+    assert.notEqual(getContext(), old);
+});
+
+test('a gravação que chega durante o giro entra uma vez no tempo atual do disco', async t => {
+    const {getContext} = await import('../resources/js/xmas-jingle.js');
+    const {prepareImperial} = await import('../resources/js/emperor-audio.js');
+    const ctx = getContext();
+    const previous = globalThis.fetch;
+    globalThis.fetch = async () => ({ok:true, arrayBuffer:async () => new ArrayBuffer(8)});
+    ctx.decodeAudioData = async () => ({
+        numberOfChannels:2, sampleRate:24000, length:118080,
+        getChannelData:() => new Float32Array(118080),
+    });
+    t.after(() => {
+        globalThis.fetch = previous;
+        delete ctx.decodeAudioData;
+        ctx.currentTime = 0;
+    });
+    const spin = { playState:'running', currentTime:0, effect:{ getTiming:() => ({duration:16000}) } };
+    const track = follow(spin, {isConnected:true}, 0, 4410, [], () => 'emperor');
+    assert.deepEqual(starts, [0]);
+    await prepareImperial(ctx);
+    spin.currentTime = 360;
+    ctx.currentTime = .36;
+    track.sync();
+    track.sync();
+    assert.deepEqual(starts, [0, .36]);
+    assert.equal(stops.length, 1);
+    track.stop();
+});
+
+test('o ponteiro imperial acompanha os pinos mesmo sem áudio e ao alternar de tema', () => {
+    let frame, scene = 'emperor', taps = 0;
+    globalThis.requestAnimationFrame = fn => { frame = fn; };
+    const spin = {playState:'running', currentTime:0, effect:{getTiming:() => ({duration:16000})}};
+    const needle = {isConnected:true, animate() { taps++; }};
+    const track = follow(spin, needle, 0, 4500, [{centerAngle:180}], () => null, () => scene);
+    for (let ms = 0; ms < 16000; ms += 16) {
+        spin.currentTime = ms;
+        frame();
+    }
+    assert.equal(taps, 300);
+    scene = 'cinema';
+    frame();
+    scene = 'emperor';
+    frame();
+    assert.equal(taps, 300);
+    assert.equal(starts.length, 0);
+    track.stop();
 });

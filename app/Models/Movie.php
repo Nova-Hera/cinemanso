@@ -33,8 +33,7 @@ class Movie extends Model
     protected $casts = [
         'release_date' => 'date',
         'watched_at'   => 'date',
-        // Same encoding as the whereJsonContains binding: raw accents, escaped slashes.
-        // MariaDB compares JSON strings byte by byte, so "Ação" never matched "Ação".
+        // Keep accent characters on write, matching the normalized JSON stored by the migration.
         'genres'       => 'json:unicode',
         'streamings' => 'array',
     ];
@@ -81,12 +80,18 @@ class Movie extends Model
         return collect(is_array($genres) ? $genres : [])
             ->filter(fn ($g) => is_string($g) && trim($g) !== '')
             ->map(fn ($g) => self::canonicalGenre($g))
-            ->unique()->values()->all();
+            ->uniqueStrict()->values()->all();
+    }
+
+    /** Decode the original column before a plain string or double-encoded list can reach a view. */
+    public function getGenresAttribute(mixed $value): array
+    {
+        return self::canonicalGenres($value);
     }
 
     public function hasGenre(string $genre): bool
     {
-        return in_array(self::canonicalGenre($genre), self::canonicalGenres($this->genres), true);
+        return in_array(self::canonicalGenre($genre), $this->genres, true);
     }
 
     /**

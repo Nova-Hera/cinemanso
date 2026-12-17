@@ -3,7 +3,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "check:main": "node scripts/check-main.mjs --report"
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.1.11",

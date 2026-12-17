@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Support\ChristmasTheme;
+use App\Support\CinemaMode;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
@@ -25,6 +27,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Include the alternate Blade files in artisan view:cache.
+        View::addNamespace('cinemanso-classic', \App\Support\Frontend::classicViewPath());
+        View::creator('*', CinemaMode::class);
+
         // @christmas ... @endchristmas: enfeites de natal só na temporada
         Blade::if('christmas', fn () => ChristmasTheme::active());
 

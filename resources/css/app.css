@@ -12,6 +12,10 @@
 @import "./filters.css";
 @import "./seasons.css";
 @import "./adaptation.css";
+@import "./emperor-wheel.css";
+@import "./interface.css";
+@import "./reviews.css";
+@import "./emperor.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Recorte de imagem (shared/image-cropper) com a paleta do app: zinc + verde das notas. */

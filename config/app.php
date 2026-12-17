@@ -16,7 +16,8 @@ return [
     'name' => env('APP_NAME', 'Cinemanso'),
 
     // Frontend shown when the visitor has not picked one with the crown: classic or gpc.
-    'frontend_default' => env('FRONTEND_DEFAULT', 'classic'),
+    'frontend_analytics' => env('FRONTEND_ANALYTICS', false),
+    'frontend_default' => env('FRONTEND_DEFAULT', \App\Support\Studio::requested() ? 'gpc' : 'classic'),
 
     /*
     |--------------------------------------------------------------------------

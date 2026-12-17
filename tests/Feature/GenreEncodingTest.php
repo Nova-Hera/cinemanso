@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Movie;
+use App\Models\User;
+use App\Support\Frontend;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Livewire\Volt\Volt;
 use Tests\TestCase;
 
 class GenreEncodingTest extends TestCase
@@ -63,6 +66,57 @@ class GenreEncodingTest extends TestCase
         $migration->down();
         $this->assertSame('["A\\u00e7\\u00e3o","horror","Ação"]', DB::table('movies')->where('id', $id)->value('genres'));
         $this->assertNull(DB::table('movies')->where('id', $empty)->value('genres'));
+    }
+
+    public function test_legacy_text_and_double_encoded_genres_render_and_edit_before_backfill(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $raw = json_encode('["Horror", "Terror / Horror", "Filme noir"]');
+        $id = $this->rawMovie('antigo', $raw, 8.0);
+        $text = $this->rawMovie('texto', '  terror  ', 8.0);
+        $this->rawMovie('outro', '["Faroeste"]', 9.0);
+        $this->assertSame(['Terror / Horror'], Movie::findOrFail($text)->genres);
+
+        foreach (['gpc', 'classic'] as $mode) {
+            $this->withUnencryptedCookie(Frontend::COOKIE, $mode);
+            $this->get('/')->assertOk();
+            $this->get('/movies/antigo')->assertOk()
+                ->assertSeeText('Filme noir')
+                ->assertDontSee('genre=Filme%20noir', false)
+                ->assertViewHas('ranking', 2)
+                ->assertViewHas('genreRankings', ['Terror / Horror' => 1, 'Filme noir' => 1])
+                ->assertViewHas('genreTotals', ['Terror / Horror' => 2, 'Filme noir' => 1]);
+            $this->get('/movies?genre=horror')->assertOk()
+                ->assertViewHas('currentGenre', 'Terror / Horror')
+                ->assertViewHas('movies', fn ($movies) => $movies->pluck('slug')->all() === ['antigo', 'texto']);
+        }
+
+        $this->assertSame($raw, DB::table('movies')->where('id', $id)->value('genres'));
+        Volt::test('edit-movie-modal', ['movie' => Movie::findOrFail($id)])
+            ->call('openModal')
+            ->assertSet('genres', ['Terror / Horror', 'Filme noir'])
+            ->assertSet('legacyGenres', ['Filme noir'])
+            ->set('genres', ['Terror / Horror', 'Filme noir', 'Ação'])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(['Terror / Horror', 'Filme noir', 'Ação'], Movie::findOrFail($id)->genres);
+    }
+
+    public function test_retry_and_rollback_preserve_edits_and_the_first_backup(): void
+    {
+        $id = $this->rawMovie('editado', '["horror"]', null);
+        $empty = $this->rawMovie('removido', '["acao"]', null);
+        $migration = require database_path('migrations/2026_12_16_000001_normalize_movie_genres.php');
+        $migration->up();
+        Movie::findOrFail($id)->update(['genres' => ['Comédia', 'Drama']]);
+        Movie::findOrFail($empty)->update(['genres' => []]);
+        $migration->up();
+        $migration->down();
+
+        $this->assertSame(['Comédia', 'Drama'], Movie::findOrFail($id)->genres);
+        $this->assertSame([], Movie::findOrFail($empty)->genres);
+        $this->assertDatabaseHas('movies_genres_backup', ['movie_id' => $id, 'genres' => '["horror"]']);
     }
 
     public function test_saved_genres_use_the_same_encoding_as_json_contains(): void

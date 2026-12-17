@@ -14,6 +14,7 @@
                 </a>
                 <div class="flex flex-col gap-6">
                     {{ $slot }}
+                    <div class="mx-auto"><x-frontend-crown expanded /></div>
                 </div>
             </div>
         </div>

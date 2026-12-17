@@ -1,3 +1,4 @@
+@import "./screen.css";
 /* Cinemanso — accounts, personal film journal and shared cinema. */
 .cm-entry,
 .cm-settings,
@@ -59,7 +60,7 @@
 .cm-entry__form a:hover,.cm-settings-title a:hover,.cm-theatre__actions a:hover,.cm-quiet a:hover { text-decoration:underline; text-underline-offset:.22em; }
 .cm-entry__form form,
 .cm-settings__panel { --color-accent:var(--cm-accent); --color-accent-content:var(--cm-accent); --color-accent-foreground:var(--cm-bg); }
-.cm-entry__form form button[type="submit"],.cm-settings__panel > form button[type="submit"] {
+.cm-entry__form form:not(.cut-choices):not(.palette-picker) button[type="submit"],.cm-settings__panel > form:not(.palette-picker) button[type="submit"] {
     background:var(--cm-accent);
     color:var(--cm-bg);
     border:none;
@@ -68,7 +69,7 @@
     font-weight:700;
     padding-inline:1.5rem;
 }
-.cm-entry__form form button[type="submit"]:hover,.cm-settings__panel > form button[type="submit"]:hover { filter:brightness(1.09); }
+.cm-entry__form form:not(.cut-choices):not(.palette-picker) button[type="submit"]:hover,.cm-settings__panel > form:not(.palette-picker) button[type="submit"]:hover { filter:brightness(1.09); }
 .cm-entry__form form.cm-entry__demo button[type="submit"],.cm-flat-button {
     display:inline-flex;
     justify-content:center;
@@ -192,17 +193,6 @@
 .cm-theatre { width:min(100%,1170px); margin:auto; }
 .cm-theatre > header { margin-bottom:24px; }
 .cm-theatre__note { margin-top:16px; font-size:.85rem; }
-.cm-screen {
-    position:relative;
-    width:100%;
-    aspect-ratio:16/9;
-    isolation:isolate;
-    background:#09080d;
-    border-radius:18px;
-    overflow:hidden;
-    box-shadow:0 14px 50px #08051327;
-}
-.cm-screen:fullscreen { aspect-ratio:auto; border-radius:0; }
 .cm-screen--live { min-height:min(540px,74svh); }
 .cm-screen iframe,.cm-screen .cm-panorama { position:absolute; inset:0; width:100%; height:100%; border:0; }
 .cm-screen--empty { display:grid; place-items:center; text-align:center; color:#fff9ed; min-height:310px; padding:24px; }
@@ -210,20 +200,6 @@
 .cm-screen--empty p { font-size:.93rem; margin:6px 0 24px; }
 .cm-screen--empty a { color:#26192d; background:#ffc872; }
 .cm-screen--empty a:hover { background:#ffe4ab; }
-.cm-playbar {
-    position:absolute; inset:auto 0 0;
-    display:flex;
-    align-items:center;
-    gap:clamp(6px,1.5vw,18px);
-    color:#fff6ea;
-    background:linear-gradient(transparent,#100b1bef);
-    padding:36px clamp(10px,2vw,24px) clamp(8px,1.5vw,22px);
-    font-size:.84rem;
-    font-variant-numeric:tabular-nums;
-}
-.cm-playbar button { display:grid; place-items:center; width:44px; height:44px; cursor:pointer; }
-.cm-playbar button:hover { color:#ffb085; }
-.cm-playbar input { flex:1; min-width:0; cursor:pointer; accent-color:#ff754f; }
 .cm-notice { padding:10px 14px; font-size:.88rem; color:var(--cm-muted); border-left:2px solid var(--cm-gold); background:var(--cm-glaze); }
 .cm-notice--error { color:var(--cm-accent); }
 @keyframes cm-light-up { from {opacity:0; transform:translateY(8px)} to {opacity:1; transform:none} }

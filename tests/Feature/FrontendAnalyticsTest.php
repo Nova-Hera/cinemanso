@@ -22,6 +22,7 @@ class FrontendAnalyticsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['app.frontend_analytics' => true]);
         $this->visitor = (string) Str::uuid();
     }
 
@@ -29,6 +30,28 @@ class FrontendAnalyticsTest extends TestCase
     {
         return $this->withCookie(Visitor::COOKIE, $this->visitor)
             ->post('/analytics/heartbeat', ['frontend' => $frontend, 'pv' => $pageView ? '1' : '0']);
+    }
+
+    public function test_disabled_analytics_does_not_identify_or_count_visits(): void
+    {
+        config(['app.frontend_analytics' => false]);
+        $this->get('/')->assertOk()->assertCookieMissing(Visitor::COOKIE)->assertDontSee('name="cm-frontend"', false);
+        $this->beat('gpc')->assertNotFound();
+        $this->post('/interface', ['mode' => 'classic'])->assertStatus(303);
+        \App\Support\FrontendAnalytics::event('status');
+        $this->assertSame(0, FrontendStint::count() + FrontendSwitch::count() + FrontendEvent::count());
+
+        config(['app.frontend_analytics' => true, 'studio.enabled' => true]);
+        $this->assertFalse(\App\Support\FrontendAnalytics::enabled());
+    }
+
+    public function test_switching_palette_is_not_a_frontend_change(): void
+    {
+        $this->beat('gpc', true);
+        $this->post('/interface', ['mode' => 'gpc', 'palette' => 'emperor'])->assertStatus(303);
+        $this->assertSame(0, FrontendSwitch::count());
+        $this->post('/interface', ['mode' => 'classic', 'return_to' => '/movies?genre=Drama'])->assertStatus(303);
+        $this->assertSame('movies.index', FrontendSwitch::sole()->page);
     }
 
     public function test_pages_give_a_visitor_id_and_the_frontend_meta(): void

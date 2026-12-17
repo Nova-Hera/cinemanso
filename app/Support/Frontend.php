@@ -4,38 +4,36 @@ namespace App\Support;
 
 use Illuminate\Http\Request;
 
-/**
- * Two frontends share one backend: "classic" (the original look, default) and "gpc"
- * (Gem-Prime's Cut, the test frontend). Classic views live in resources/views-classic
- * and override resources/views file by file; anything missing there falls through.
- */
-class Frontend
+/** The preference is public and has no bearing on authentication or authorization. */
+final class Frontend
 {
     public const COOKIE = 'cm_frontend';
+    public const PALETTE = 'cm_gpc_palette';
     public const MODES = ['classic', 'gpc'];
-
-    private static ?string $mode = null;
 
     public static function detect(Request $request): string
     {
-        // The cookie is excluded from encryption (bootstrap/app.php), so it can be read
-        // before the middleware stack runs, when the view paths are being decided.
-        $value = $request->cookies->get(self::COOKIE);
-        if (!in_array($value, self::MODES, true)) {
-            $value = config('app.frontend_default') === 'gpc' ? 'gpc' : 'classic';
+        $mode = $request->cookie(self::COOKIE);
+        if (in_array($mode, self::MODES, true)) {
+            return $mode;
         }
 
-        return self::$mode = $value;
+        return config('app.frontend_default') === 'gpc' ? 'gpc' : 'classic';
     }
 
     public static function mode(): string
     {
-        return self::$mode ?? 'classic';
+        return self::detect(request());
     }
 
     public static function gpc(): bool
     {
         return self::mode() === 'gpc';
+    }
+
+    public static function emperor(): bool
+    {
+        return self::gpc() && request()->cookie(self::PALETTE) === 'emperor';
     }
 
     public static function classicViewPath(): string

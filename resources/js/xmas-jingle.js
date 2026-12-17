@@ -3,7 +3,7 @@
 let ctx = null;
 
 export function getContext() {
-    if (!ctx) {
+    if (!ctx || ctx.state === 'closed') {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) {
             return null;
@@ -96,7 +96,7 @@ export function playXmasJingle(volume = 0.35) {
 
 // o navegador só libera som depois de uma interação; destrava no primeiro clique ou tecla
 function unlock() {
-    if (!document.querySelector('.cw')) return;
+    if (!document.querySelector('.cw, [data-classic-wheel]')) return;
     const ac = getContext();
     if (ac && ac.state === 'suspended') {
         ac.resume().catch(() => {});

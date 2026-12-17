@@ -22,7 +22,7 @@
 }
 .cine-intro .cine-data {color:#ffd3b6;max-width:100%;overflow-wrap:anywhere}
 .cine-summary {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:52ch;line-height:1.62;color:#f4e4e2;font-size:.99rem}
-.cine-actions,.cine-data,.cine-caption,.cine-person,.cine-members,.cine-cta,.cine-link,.cine-heading,.cine-state,.cine-opinion header,.cine-toolbar,.cine-toolbar nav,.cine-toolbar form,.cine-recent,.cine-rating dl,.cine-ranks {display:flex;align-items:center}
+.cine-actions,.cine-data,.cine-caption,.cine-person,.cine-members,.cine-cta,.cine-link,.cine-heading,.cine-state,.cine-toolbar,.cine-toolbar nav,.cine-toolbar form,.cine-recent,.cine-rating dl,.cine-ranks {display:flex;align-items:center}
 .cine-actions,.cine-data,.cine-caption,.cine-members,.cine-heading,.cine-toolbar,.cine-rating dl,.cine-ranks {flex-wrap:wrap}
 .cine-actions {gap:.72rem;margin-top:.45rem}
 .cine-cta,.cine-link {width:fit-content;justify-content:center;gap:.56rem;cursor:pointer;font-size:.91rem;font-weight:650;transition:color .2s,background .2s,transform .24s var(--cm-ease);min-height:2.65rem}
@@ -54,7 +54,7 @@
 .cine-recent span {font-weight:600}
 .cine-recent a {max-width:17rem;text-overflow:ellipsis;overflow:hidden;flex:none}
 .cine-shelf {margin-top:clamp(1.7rem,3vw,3rem)}
-.cine-heading,.cine-toolbar,.cine-opinion header {justify-content:space-between;gap:.65rem}
+.cine-heading,.cine-toolbar {justify-content:space-between;gap:.65rem}
 .cine-heading {margin-bottom:1.25rem}
 .cine-heading h2,.cine-empty h2 {font-weight:700;line-height:1.2;font-size:clamp(1.35rem,2.05vw,1.85rem);letter-spacing:-.035em}
 .cine-heading small {font-size:.57em;font-weight:500;color:var(--cm-muted);letter-spacing:0;vertical-align:middle;margin-left:.25em}
@@ -104,14 +104,9 @@
 .cine-rating dl {gap:clamp(1.5rem,3.7vw,4rem)}
 .cine-rating dt {font-size:.83rem;color:var(--cm-muted)}
 .cine-rating dd {font-size:clamp(1.4rem,2.5vw,2rem);font-weight:700;letter-spacing:-.025em;line-height:1.2;font-variant-numeric:tabular-nums}
-.cine-rating dl>div:first-child dd,.cine-grade {color:var(--cm-gold)}
+.cine-rating dl>div:first-child dd {color:var(--cm-gold)}
 .cine-ranks {gap:.55rem 1.2rem;font-size:.84rem;color:var(--cm-muted)}
 .cine-ranks strong {color:var(--cm-text)}
-.cine-opinion {border-top:1px solid var(--cm-line);padding:1.6rem 0;overflow-wrap:anywhere;scroll-margin-top:5rem}
-.cine-opinion:target {box-shadow:inset 3px 0 var(--cm-accent);padding-left:1.35rem;background:linear-gradient(90deg,#ed77510c,transparent 60%)}
-.cine-opinion header {margin-bottom:.9rem}
-.cine-opinion>span {display:block;max-width:78ch;font-size:1rem;line-height:1.7;color:var(--cm-text)}
-.cine-grade {font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cine-modal {z-index:80;padding:clamp(.9rem,5vh,4rem) 1rem 1rem}
 .cine-modal>div:first-child,.cine-dialog::backdrop {background:#090810a8;backdrop-filter:blur(7px)}
 .cine-modal>div:nth-child(2),.cine-dialog {

@@ -6,14 +6,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/*
- * Genres were stored in mixed JSON encodings ("Ação" vs "Ação",
- * "Terror \/ Horror" vs "Terror / Horror"), some double-encoded or as legacy
- * free text. MariaDB compares JSON strings byte by byte, so those movies were
- * missing from genre filters and rankings ("1º de 0").
- *
- * Every original value is copied to movies_genres_backup first; down() restores it.
- */
+// Normalize the mixed spellings and JSON encodings found in older imports.
+// Retain the first backup so a retry never discards the original column.
 return new class extends Migration
 {
     private const BACKUP = 'movies_genres_backup';
@@ -32,30 +26,47 @@ return new class extends Migration
             });
         }
 
-        $now = now();
-        DB::table('movies')->select('id', 'genres')->orderBy('id')->chunk(200, function ($movies) use ($now) {
-            foreach ($movies as $movie) {
-                // Keep the first backup if the migration is ever re-run.
-                DB::table(self::BACKUP)->insertOrIgnore([
-                    'movie_id' => $movie->id, 'genres' => $movie->genres, 'backed_up_at' => $now,
-                ]);
-
-                $genres = json_encode(Movie::canonicalGenres($movie->genres), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-                if ($genres !== $movie->genres) {
-                    DB::table('movies')->where('id', $movie->id)->update(['genres' => $genres]);
-                }
-            }
-        });
+        $this->processGenres(restore: false);
     }
 
     public function down(): void
     {
-        if (!Schema::hasTable(self::BACKUP)) {
-            return;
+        if (Schema::hasTable(self::BACKUP) && Schema::hasColumn('movies', 'genres')) {
+            $this->processGenres(restore: true);
         }
+    }
 
-        DB::table(self::BACKUP)->orderBy('movie_id')->each(function ($row) {
-            DB::table('movies')->where('id', $row->movie_id)->update(['genres' => $row->genres]);
+    private function processGenres(bool $restore): void
+    {
+        DB::table('movies')->select('id')->chunkById(200, function ($batch) use ($restore) {
+            DB::transaction(function () use ($batch, $restore) {
+                $ids = $batch->pluck('id');
+                $movies = DB::table('movies')->whereIn('id', $ids)
+                    ->orderBy('id')->lockForUpdate()->get(['id', 'genres']);
+                $backups = DB::table(self::BACKUP)->whereIn('movie_id', $ids)
+                    ->get(['movie_id', 'genres'])->keyBy('movie_id');
+
+                foreach ($movies as $movie) {
+                    $backup = $backups->get($movie->id);
+                    if (!$backup && $restore) {
+                        continue;
+                    }
+                    if (!$backup) {
+                        DB::table(self::BACKUP)->insert([
+                            'movie_id' => $movie->id, 'genres' => $movie->genres, 'backed_up_at' => now(),
+                        ]);
+                    }
+
+                    $original = $backup ? $backup->genres : $movie->genres;
+                    $normalized = json_encode(Movie::canonicalGenres($original), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                    // Compare bytes under the row lock. An editor's later change wins in either direction.
+                    $expected = $restore ? $normalized : $original;
+                    $replacement = $restore ? $original : $normalized;
+                    if ($movie->genres === $expected && $expected !== $replacement) {
+                        DB::table('movies')->where('id', $movie->id)->update(['genres' => $replacement]);
+                    }
+                }
+            });
         });
     }
 };

@@ -1,24 +1,24 @@
 <x-layouts.app :title="__('Filmes')">
     <div class="flex flex-col gap-6">
 
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-2xl font-bold tracking-tight">Filmes</h1>
-            <form method="GET" action="{{ route('movies.index') }}" class="flex items-center gap-2">
-                <select name="status" onchange="this.form.submit()"
+            <form method="GET" action="{{ route('movies.index') }}" class="flex flex-wrap items-center gap-2">
+                <select name="status" aria-label="Status" onchange="this.form.submit()"
                         class="filter-select">
                     <option value="" @selected(!$currentStatus)>Todos</option>
                     <option value="watchlist" @selected($currentStatus === 'watchlist')>Watchlist</option>
                     <option value="watching"  @selected($currentStatus === 'watching')>Assistindo</option>
                     <option value="watched"   @selected($currentStatus === 'watched')>Visto</option>
                 </select>
-                <select name="genre" onchange="this.form.submit()"
+                <select name="genre" aria-label="Gênero" onchange="this.form.submit()"
                         class="filter-select">
                     <option value="" @selected(!$currentGenre)>Todos os gêneros</option>
                     @foreach (\App\Models\Movie::GENRES as $g)
                         <option value="{{ $g }}" @selected($currentGenre === $g)>{{ $g }}</option>
                     @endforeach
                 </select>
-                <select name="sort" onchange="this.form.submit()"
+                <select name="sort" aria-label="Ordenar por" onchange="this.form.submit()"
                         class="filter-select">
                     <option value="title"   @selected($currentSort === 'title')>Alfabético</option>
                     <option value="media"   @selected($currentSort === 'media')>Média</option>
@@ -43,12 +43,8 @@
                         $displayRating = null;
                         if ($ratingValues->isNotEmpty()) {
                             $displayRating = match($currentSort) {
-                                'mediana' => (function() use ($ratingValues) {
-                                    $s = $ratingValues->sort()->values();
-                                    $c = $s->count(); $mid = (int)($c / 2);
-                                    return $c % 2 === 0 ? ($s[$mid-1] + $s[$mid]) / 2 : $s[$mid];
-                                })(),
-                                'moda'    => $ratingValues->countBy()->sortDesc()->keys()->first(),
+                                'mediana' => $ratingValues->median(),
+                                'moda'    => $movie->modalRatings()[0],
                                 default   => round($ratingValues->avg(), 2),
                             };
                         }

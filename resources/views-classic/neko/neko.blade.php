@@ -34,7 +34,9 @@
             </p>
         @endif
 
-        @if ($src)
+        @if (\App\Support\Studio::active())
+            @include('studio.screen')
+        @elseif ($src)
             {{-- An admin reset kicks everyone, so remount the embed to re-login.
                  about:blank first: cross-origin blocks contentWindow.reload(), and
                  reassigning an identical src is not reliably a navigation. --}}
@@ -45,7 +47,7 @@
                     requestAnimationFrame(() => f.src = f.dataset.src);
                 "
                 class="relative flex-1 w-full overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700 bg-black min-h-[500px]">
-                <iframe x-ref="frame" data-src="{{ $src }}" src="{{ $src }}"
+                <iframe title="Neko, sessão compartilhada" x-ref="frame" data-src="{{ $src }}" src="{{ $src }}"
                     class="absolute inset-0 w-full h-full border-0"
                     allow="autoplay; clipboard-read; clipboard-write; fullscreen; microphone; camera; display-capture"
                     allowfullscreen>

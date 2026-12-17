@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\Movie;
 use App\Models\User;
-use App\Support\Frontend;
+use App\Support\CinemaMode;
 
 class HomeController extends Controller
 {
@@ -16,24 +15,23 @@ class HomeController extends Controller
         $recentMovieIds = array_column(array_filter($recent, fn($i) => $i['type'] === 'movie'), 'id');
         $recentUserIds  = array_column(array_filter($recent, fn($i) => $i['type'] === 'user'),  'id');
 
-        $moviesMap = Movie::whereIn('id', $recentMovieIds)->get()->keyBy('id');
-        $usersMap  = User::whereIn('id',  $recentUserIds)->get()->keyBy('id');
+        // Both layouts need the full catalogue, including recent items.
+        $allMovies = Movie::all()->keyBy('id');
+        $allUsers = User::orderBy('username')->get()->keyBy('id');
 
         $items = [];
         foreach ($recent as $entry) {
-            if ($entry['type'] === 'movie' && isset($moviesMap[$entry['id']])) {
-                $items[] = ['type' => 'movie', 'model' => $moviesMap[$entry['id']]];
-            } elseif ($entry['type'] === 'user' && isset($usersMap[$entry['id']])) {
-                $items[] = ['type' => 'user', 'model' => $usersMap[$entry['id']]];
+            if ($entry['type'] === 'movie' && isset($allMovies[$entry['id']])) {
+                $items[] = ['type' => 'movie', 'model' => $allMovies[$entry['id']]];
+            } elseif ($entry['type'] === 'user' && isset($allUsers[$entry['id']])) {
+                $items[] = ['type' => 'user', 'model' => $allUsers[$entry['id']]];
             }
         }
 
-        $movieQuery = Movie::query();
-        if (!empty($recentMovieIds)) {
-            $movieQuery->whereNotIn('id', $recentMovieIds);
-        }
+        $recentItems = collect($items);
+        request()->attributes->set('cinemanso.recent', $recentItems);
 
-        $sortedMovies = $movieQuery->get()->sort(function ($a, $b) {
+        $sortedMovies = $allMovies->except($recentMovieIds)->sort(function ($a, $b) {
             $aWatched = $a->watched_at !== null;
             $bWatched = $b->watched_at !== null;
 
@@ -48,29 +46,27 @@ class HomeController extends Controller
             return strnatcmp($a->sort_title, $b->sort_title);
         });
 
-        $userQuery = User::orderBy('username', 'asc');
-        if (!empty($recentUserIds)) {
-            $userQuery->whereNotIn('id', $recentUserIds);
+        $sortedUsers = $allUsers->except($recentUserIds);
+
+        if (CinemaMode::classic()) {
+            foreach ($sortedMovies as $movie) {
+                $items[] = ['type' => 'movie', 'model' => $movie];
+            }
+            foreach ($sortedUsers as $user) {
+                $items[] = ['type' => 'user', 'model' => $user];
+            }
+
+            return view('welcome', compact('items', 'recentItems'));
         }
-        $movies = $moviesMap->values()->concat($sortedMovies);
-        $users = $usersMap->values()->concat($userQuery->get());
-        $recentItems = collect($items);
+
+        $movies = $allMovies->only($recentMovieIds)->values()->concat($sortedMovies);
+        $users = $allUsers->only($recentUserIds)->values()->concat($sortedUsers);
         $playing = $movies->where('status', 'watching');
         $next = $movies->where('status', 'watchlist');
         $featured = $playing->sortByDesc('updated_at')->first()
             ?? $next->sortByDesc('created_at')->first()
             ?? $movies->first();
 
-        if (Frontend::gpc()) {
-            return view('welcome', compact('movies', 'users', 'recentItems', 'playing', 'next', 'featured'));
-        }
-
-        // Classic home: recent items first, then every other movie and user in one list.
-        $items = $recentItems
-            ->concat($sortedMovies->map(fn ($movie) => ['type' => 'movie', 'model' => $movie]))
-            ->concat($userQuery->get()->map(fn ($user) => ['type' => 'user', 'model' => $user]))
-            ->all();
-
-        return view('welcome', compact('items'));
+        return view('welcome', compact('movies', 'users', 'recentItems', 'playing', 'next', 'featured'));
     }
 }

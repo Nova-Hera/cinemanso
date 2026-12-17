@@ -3,44 +3,49 @@
 const BEAT = 30_000;
 const IDLE = 120_000;
 
-let lastInput = Date.now();
-let counted = false;
+if (document.querySelector('meta[name="cm-frontend"]')) startAnalytics();
 
-function frontend() {
-    return document.querySelector('meta[name="cm-frontend"]')?.content;
-}
+function startAnalytics() {
+    let lastInput = Date.now();
+    let counted = false;
 
-function beat(pageView) {
-    const mode = frontend();
-    if (!mode || !navigator.sendBeacon) return;
-    navigator.sendBeacon('/analytics/heartbeat', new URLSearchParams({ frontend: mode, pv: pageView ? '1' : '0' }));
-}
-
-function active() {
-    // An iframe with focus (the Neko room) counts as watching, even with no input here.
-    return document.visibilityState === 'visible'
-        && (Date.now() - lastInput < IDLE || document.activeElement?.tagName === 'IFRAME');
-}
-
-for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart']) {
-    addEventListener(type, () => { lastInput = Date.now(); }, { passive: true, capture: true });
-}
-
-setInterval(() => {
-    if (active()) beat(false);
-}, BEAT);
-
-// Livewire fires this on the first load and after every wire:navigate.
-document.addEventListener('livewire:navigated', () => {
-    counted = true;
-    lastInput = Date.now();
-    beat(true);
-});
-
-// Pages without Livewire still count their view.
-addEventListener('load', () => setTimeout(() => {
-    if (!counted) {
-        counted = true;
-        beat(true);
+    function frontend() {
+        return document.querySelector('meta[name="cm-frontend"]')?.content;
     }
-}, 1500));
+
+    function beat(pageView) {
+        const mode = frontend();
+        const token = document.querySelector('meta[name="csrf-token"]')?.content;
+        if (!mode || !token || !navigator.sendBeacon) return;
+        navigator.sendBeacon('/analytics/heartbeat', new URLSearchParams({ _token: token, frontend: mode, pv: pageView ? '1' : '0' }));
+    }
+
+    function active() {
+        // An iframe with focus (the Neko room) counts as watching, even with no input here.
+        return document.visibilityState === 'visible'
+            && (Date.now() - lastInput < IDLE || document.activeElement?.tagName === 'IFRAME');
+    }
+
+    for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart']) {
+        addEventListener(type, () => { lastInput = Date.now(); }, { passive: true, capture: true });
+    }
+
+    setInterval(() => {
+        if (active()) beat(false);
+    }, BEAT);
+
+    // Livewire fires this on the first load and after every wire:navigate.
+    document.addEventListener('livewire:navigated', () => {
+        counted = true;
+        lastInput = Date.now();
+        beat(true);
+    });
+
+    // Pages without Livewire still count their view.
+    addEventListener('load', () => setTimeout(() => {
+        if (!counted) {
+            counted = true;
+            beat(true);
+        }
+    }, 1500));
+}

@@ -1,11 +1,3 @@
-<?php
-
-use Livewire\Volt\Component;
-
-new class extends Component {
-    //
-}; ?>
-
 <section class="w-full">
     @include('partials.settings-heading')
 
@@ -15,5 +7,6 @@ new class extends Component {
             <flux:radio value="dark" icon="moon">{{ __('Escuro') }}</flux:radio>
             <flux:radio value="system" icon="computer-desktop">{{ __('Sistema') }}</flux:radio>
         </flux:radio.group>
+        <button type="button" class="cut-preference" onclick="document.getElementById('cinema-cuts').showModal()">Trocar versão do Cinemanso <span aria-hidden="true">↗</span></button>
     </x-settings.layout>
 </section>

@@ -54,7 +54,26 @@ new class extends Component {
                 </div>
                 <div class="cine-results" aria-live="polite">
                     @if (mb_strlen(trim($query)) < 2)
-                        <p>Digite pelo menos dois caracteres.</p>
+                        @php($history = \App\Support\RecentEntries::items())
+                        @if($history->isNotEmpty())
+                            <p>Recém-acessados</p>
+                            @foreach($history as $entry)
+                                @php($entryModel = $entry['model'])
+                                @if($entry['type'] === 'movie')
+                                    <a href="{{ route('movies.show', $entryModel->slug) }}" wire:navigate wire:key="recent-movie-{{ $entryModel->id }}">
+                                        <x-film-art :movie="$entryModel" class="cine-thumb" />
+                                        <strong>{{ $entryModel->title }}</strong><small>Filme</small>
+                                    </a>
+                                @else
+                                    <a href="{{ route('users.show', $entryModel->username) }}" wire:navigate wire:key="recent-person-{{ $entryModel->id }}">
+                                        <x-cm-avatar :user="$entryModel" />
+                                        <strong>{{ $entryModel->name }}</strong><small>{{ $entryModel->username }}</small>
+                                    </a>
+                                @endif
+                            @endforeach
+                        @else
+                            <p>Digite pelo menos dois caracteres.</p>
+                        @endif
                     @elseif (empty($movies) && empty($users))
                         <p>Nenhum resultado. Tente outra grafia ou parte do nome.</p>
                     @else

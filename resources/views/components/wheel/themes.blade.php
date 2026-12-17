@@ -8,12 +8,17 @@
         @foreach([
             ['auto','Automático','Acompanha o tema do site'],
             ['cinema','Cinema','Cortinas e luzes de estreia'],
+            ['emperor','Imperador','Coroa, louros e corrente de ouro'],
             ['adaptation','Adaptação','Oito raios e o giro original'],
             ['christmas','Natal','Neve, sinos e pinheiros'],
             ['orbit','Órbita','Planetas e acordes celestes']
         ] as [$value,$name,$note])
             <button type="button" :aria-pressed="theme === '{{ $value }}'" @click="choose('{{ $value }}')">
-                <i class="cw-demo-{{ $value }}"></i><span>{{ $name }}<small>{{ $note }}</small></span>
+                <i class="cw-demo-{{ $value }}" aria-hidden="true">
+                    @if ($value === 'emperor')
+                        <x-wheel.crown/>
+                    @endif
+                </i><span>{{ $name }}<small>{{ $note }}</small></span>
                 <span class="cw-selected" x-show="theme === '{{ $value }}'"><x-cm-icon name="check"/></span>
             </button>
         @endforeach

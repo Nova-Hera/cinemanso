@@ -45,9 +45,13 @@
                         @endforeach
                     </dl>
                 @endif
-                <div class="cm-journal">
+                <div @class(['rv-list' => $key === 'reviews', 'cm-journal' => $key === 'movies'])>
                     @forelse ($entry['rows'] as $item)
-                        @php($movie = $key === 'reviews' ? $item->movie : $item)
+                        @if ($key === 'reviews')
+                            <x-review-card :review="$item" :movie="$item->movie" :author="$user" profile />
+                            @continue
+                        @endif
+                        @php($movie = $item)
                         <article>
                             <a href="{{ route('movies.show', $movie->slug) }}" wire:navigate class="cm-journal__poster" aria-label="{{ $movie->title }}">
                                 <x-film-art :movie="$movie" />
@@ -62,12 +66,7 @@
                                 @if ($item->created_at)
                                     <time datetime="{{ $item->created_at->toDateString() }}">{{ $item->created_at->format('d/m/Y') }}</time>
                                 @endif
-                                @if ($key === 'reviews')
-                                    <div class="cm-journal__content">
-                                        <x-rich-text :text="$item->content" />
-                                        <x-review-image :path="$item->image_path" />
-                                    </div>
-                                @elseif ($movie->description)
+                                @if ($movie->description)
                                     <p>{{ $movie->description }}</p>
                                 @endif
                             </div>

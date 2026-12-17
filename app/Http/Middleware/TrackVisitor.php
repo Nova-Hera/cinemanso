@@ -13,6 +13,10 @@ final class TrackVisitor
 {
     public function handle(Request $request, Closure $next): Response
     {
+        if (!\App\Support\FrontendAnalytics::enabled()) {
+            return $next($request);
+        }
+
         $id = $request->cookies->get(Visitor::COOKIE);
         if (!Visitor::valid($id)) {
             $id = (string) Str::uuid();

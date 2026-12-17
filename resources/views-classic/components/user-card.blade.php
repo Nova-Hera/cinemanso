@@ -11,11 +11,7 @@
     <div style="position:relative; aspect-ratio:2/3; overflow:hidden; border-radius:0.75rem; border:1px solid rgb(228,228,231); transition:all 200ms ease;"
          class="dark:border-zinc-700 group-hover:shadow-lg group-hover:scale-[1.02]">
 
-        <img
-            src="{{ asset('storage/' . ($image ?: 'default-profile.png')) }}"
-            alt="{{ $title }}"
-            style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;"
-        />
+        <x-cm-avatar :user="['name' => $title, 'profile_picture' => $image]" class="h-full w-full text-4xl font-semibold" />
 
         <x-christmas.snow-cap />
 

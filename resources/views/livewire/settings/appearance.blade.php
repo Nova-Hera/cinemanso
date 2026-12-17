@@ -10,6 +10,10 @@ new class extends Component {
     @include('partials.settings-heading')
 
     <x-settings.layout current="appearance" :heading="__('Aparência')" :subheading=" __('Escolha um tema ou acompanhe a aparência do dispositivo.')">
+        <x-palette-picker />
+        @if (\App\Support\Frontend::emperor())
+            <p class="palette-info">Imperador usa fundo preto. Ao voltar para Cinema, sua preferência de luminosidade será restaurada.</p>
+        @else
         <flux:radio.group x-data variant="segmented" x-model="$flux.appearance" aria-label="Tema" class="cm-theme-grid">
             @foreach (['light' => 'Claro', 'dark' => 'Escuro', 'system' => 'Sistema'] as $key => $label)
                 <flux:radio :value="$key">
@@ -36,5 +40,7 @@ new class extends Component {
                 </flux:radio>
             @endforeach
         </flux:radio.group>
+        @endif
+        <button type="button" class="cut-preference" onclick="document.getElementById('cinema-cuts').showModal()">Trocar versão do Cinemanso <span aria-hidden="true">↗</span></button>
     </x-settings.layout>
 </section>

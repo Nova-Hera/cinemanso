@@ -8,9 +8,9 @@ class RichText extends Component
 {
     public string $html;
 
-    public function __construct(public string $text = '')
+    public function __construct(public ?string $text = '')
     {
-        $this->html = self::parse($text);
+        $this->html = self::parse($text ?? '');
     }
 
     public static function parse(string $text): string

@@ -10,6 +10,7 @@ export function spinProgress(t) {
 }
 
 export function cueTime(theme, duration) {
+    if (theme === 'emperor') return duration; // The chain locks as the disc stops.
     if (duration < 1000) return 100;
     return Math.max(0, duration - (theme === 'adaptation' ? 770 : 2000));
 }
@@ -42,7 +43,15 @@ export function spinScore(start, distance, segments, duration) {
     // A slower phrase marks each revolution even with very few films.
     const turns = [];
     for (let d = 0; d < distance; d += 360) turns.push(timeAt(d / distance, duration));
-    return {duration, hits, turns};
+    // Imperador has a fixed ring of pins, independent of the weighted film sectors.
+    // The pointer starts halfway between pins at zero rotation (see .ci-pins).
+    const pitch = 360 / 24;
+    const first = ((pitch / 2 - start) % pitch + pitch) % pitch;
+    const pins = [];
+    for (let d = first < 1e-6 ? pitch : first; d < distance - 1e-6; d += pitch) {
+        pins.push(timeAt(d / distance, duration));
+    }
+    return {duration, hits, turns, distance, pins};
 }
 
 // Damped partials with an optional pitch bend at the attack. A short layer
@@ -75,7 +84,7 @@ function instrument(length, partials, noise = 0, brightness = .5) {
 
 export function instruments(theme) {
     if (kits.has(theme)) return kits.get(theme);
-    let click, accent, steps, echo, air;
+    let click, accent, steps, echo, air, impact;
     if (theme === 'adaptation') {
         // A hollow wooden strike over a low drum and paired bronze resonances.
         click = instrument(.18, [[265,.081,.033,64],[546,.044,.022,55],[2038,.022,.034],
@@ -85,6 +94,15 @@ export function instruments(theme) {
             [298,.029,.37,0,.014,.06],[711,.023,.28],[1145,.016,.17],[1630,.016,.12]], .045, .15);
         steps = [0,0,7,0,5,0,7,3,0,7,5,3,0];
         echo = .105;
+    } else if (theme === 'emperor') {
+        // The pawl lands first. A metal link answers with two off-pitch resonances.
+        click = instrument(.155, [[482,.048,.012,95],[1264,.032,.018,34],[2887,.019,.024],
+            [4247,.009,.014],[827,.034,.021,26,.012],[2093,.018,.032,0,.014]], .091, .69);
+        // Heavy latch, followed by the body of the wheel ringing out in A.
+        impact = instrument(1.36, [[58,.18,.122,81],[110,.084,.22,18,0,.003],
+            [220,.048,.37,0,.006,.014],[329.63,.04,.33,0,.008,.015],
+            [432,.078,.044,42],[805,.047,.052],[1217,.04,.071,0,.005],
+            [1953,.024,.086],[3277,.016,.046,0,.008],[4452,.014,.036]], .16, .53);
     } else if (theme === 'christmas') {
         // Twin sleigh bells with a softer felt celesta on the turn.
         click = instrument(.145, [[2580,.019,.023],[3530,.013,.027],[4485,.012,.023],
@@ -114,6 +132,14 @@ export function instruments(theme) {
         steps = [0,0,7,0,4,7,12,7,4,2,0,-5,0];
         echo = .055;
     }
+    if (theme === 'emperor') {
+        // Offline fallback only. Keep the metal links for the final lock.
+        const pin = instrument(.105, [[442,.057,.015,22],[723,.063,.009,36],
+            [905,.054,.012],[4840,.024,.004],[651,.043,.01,0,.007]], .085,.6);
+        const kit = { click, impact, pin };
+        kits.set(theme, kit);
+        return kit;
+    }
     // A continuous soft layer fills the gaps as the disc loses speed.
     // Band-limited noise breathes under the resonances, with a flutter on film.
     let seed = 875, low = 0, bass = 0;
@@ -124,17 +150,14 @@ export function instruments(theme) {
         const flutter = theme === 'cinema' ? .065 + .042 * Math.cos(2 * Math.PI * 24 * i / rate) : .019;
         air[i] = (air[i] + flutter * (low - bass)) * Math.sin(Math.PI * i / air.length);
     }
-    const kit = { click, accent, steps, echo, air };
+    const kit = { click, accent, steps, echo, air, impact };
     kits.set(theme, kit);
     return kit;
 }
 
-export function renderSpin(context, theme, score) {
-    const {duration, hits, turns} = score;
-    const cue = cueTime(theme, duration);
-    const buffer = context.createBuffer(2, Math.ceil(rate * cue / 1000), rate);
+function stereoMixer(context, duration) {
+    const buffer = context.createBuffer(2, Math.ceil(rate * duration / 1000), rate);
     const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
-    const {click, accent, steps, echo, air} = instruments(theme);
     function stamp(sample, ms, speed, gain, pan) {
         const l = gain * (1 - pan), r = gain * (1 + pan);
         let j = Math.round(ms * rate / 1000);
@@ -145,6 +168,66 @@ export function renderSpin(context, theme, score) {
             right[j] += value * r;
         }
     }
+    return { buffer, left, right, stamp };
+}
+
+export function renderEmperorStop(context, bank) {
+    if (bank) {
+        const out = context.createBuffer(2, bank.stop[0].length, rate);
+        bank.stop.forEach((channel, i) => out.getChannelData(i).set(channel));
+        return out;
+    }
+    const { click, impact } = instruments('emperor');
+    const { buffer, left, right, stamp } = stereoMixer(context, 1420);
+    stamp(impact, 0, 1, .84, 0);
+    // The loose links settle outwards, leaving space for the low ring in the centre.
+    for (const [i, ms] of [6, 22, 43, 67, 106, 154, 216, 301, 406].entries()) {
+        const side = i % 2 ? -1 : 1;
+        const pitch = .86 + .23 * Math.sin(i * 2.7) - .022 * i;
+        stamp(click, ms, pitch, 1.02 * .81 ** i, side * (.16 + .034 * i));
+    }
+    stamp(impact, 85, 1.032, .1, -.31);
+    stamp(impact, 163, 1.084, .048, .36);
+    for (let i = 0; i < 24; i++) {
+        left[i] *= i / 24;
+        right[i] *= i / 24;
+    }
+    return buffer;
+}
+
+// The fixed tongue flexes once per pin. Render every contact on the audio
+// clock, even at speeds where the display cannot draw each rebound.
+function imperialSpin(context, {duration, pins}, bank) {
+    const { buffer, left, right, stamp } = stereoMixer(context, duration);
+    const clicks = bank?.clicks ?? [instruments('emperor').pin];
+    pins.forEach((ms, i) => {
+        const gap = (pins[i + 1] ?? duration) - (pins[i - 1] ?? 0);
+        const speed = Math.min(1, 44 / Math.max(1, gap));
+        // The reed hardly returns between fast strikes. Give the last ones
+        // more body without moving the sound source away from the pointer.
+        const pitch = .86 + .13 * speed + .023 * Math.sin(i * 2.7);
+        const gain = (.91 - .29 * speed) * (.95 + .05 * Math.cos(i * 1.73));
+        const click = clicks[(i * 5 + Math.floor(i / 7)) % clicks.length];
+        stamp(click, ms, pitch, gain, 0);
+        stamp(click, ms + 8, pitch * .985, gain * .12, -.63);
+        stamp(click, ms + 15, pitch * 1.015, gain * .085, .72);
+    });
+    // Leave a breath of silence for the original thunder on animation finish.
+    const end = left.length - rate * .054;
+    for (let i = Math.max(0, end - rate * .07); i < left.length; i++) {
+        const fade = Math.max(0, (end - i) / (rate * .07));
+        left[i] *= fade;
+        right[i] *= fade;
+    }
+    return buffer;
+}
+
+export function renderSpin(context, theme, score, bank) {
+    if (theme === 'emperor') return imperialSpin(context, score, bank);
+    const {duration, hits, turns} = score;
+    const cue = cueTime(theme, duration);
+    const {buffer, left, right, stamp} = stereoMixer(context, cue);
+    const {click, accent, steps, echo, air} = instruments(theme);
     const stride = air.length * 500 / rate;
     for (let i = 0; i * stride < cue; i++) {
         const ms = i * stride;
