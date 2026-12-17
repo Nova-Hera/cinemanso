@@ -55,6 +55,7 @@ class MovieController extends Controller
         }
         $request->validate(['status' => 'required|in:watchlist,watching,watched']);
         $movie->update(['status' => $request->status]);
+        \App\Support\FrontendAnalytics::event('status');
         return back();
     }
 }

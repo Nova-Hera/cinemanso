@@ -4,3 +4,4 @@ import './profile-images';
 import './xmas-jingle';
 
 import './wheel-effects';
+import './frontend-analytics';

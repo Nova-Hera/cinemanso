@@ -12,9 +12,16 @@ Route::get('frontend/{mode}', function (string $mode) {
     // Livewire requests can leave their own endpoint as the previous URL.
     $target = str_contains($back, '/livewire/') ? route('home') : $back;
 
+    \App\Support\FrontendAnalytics::recordSwitch(request(), $mode);
+
     return redirect()->to($target)
         ->withCookie(cookie()->forever(\App\Support\Frontend::COOKIE, $mode, httpOnly: true));
 })->whereIn('mode', \App\Support\Frontend::MODES)->name('frontend.switch');
+
+// Keeps the frontend usage stats (time on each frontend) alive; sent with navigator.sendBeacon.
+Route::post('analytics/heartbeat', [\App\Http\Controllers\FrontendAnalyticsController::class, 'heartbeat'])
+    ->middleware('throttle:30,1')
+    ->name('analytics.heartbeat');
 
 Route::get('movies', function () {
     $status = request('status');
@@ -85,6 +92,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('neko/reload', [\App\Http\Controllers\NekoController::class, 'reload'])
         ->middleware('throttle:10,1')
         ->name('neko.reload');
+
+    // Admin-only (checked in the controller): classic vs Gem-Prime's Cut usage.
+    Route::get('admin/frontends', [\App\Http\Controllers\FrontendAnalyticsController::class, 'index'])
+        ->name('admin.frontends');
 
     Volt::route('settings/profile', 'settings.profile')->name('settings.profile');
     Volt::route('settings/password', 'settings.password')->name('settings.password');

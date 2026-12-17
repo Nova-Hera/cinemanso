@@ -1,5 +1,6 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="cm-frontend" content="{{ \App\Support\Frontend::mode() }}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{ $title ?? config('app.name', 'Cinemanso') }}">
 <meta property="og:description" content="Cinemanso é uma plataforma de revisão de filmes e séries.">

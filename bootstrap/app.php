@@ -16,6 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // Read while the view paths are chosen, before the cookie middleware runs.
         $middleware->encryptCookies(except: [\App\Support\Frontend::COOKIE]);
 
+        // Anonymous browser id for the frontend usage stats.
+        $middleware->web(append: [\App\Http\Middleware\TrackVisitor::class]);
+
+        // The heartbeat goes out with navigator.sendBeacon, which cannot send the CSRF header.
+        // It only adds time to the sender's own stats, and SameSite cookies keep other sites out.
+        $middleware->validateCsrfTokens(except: ['analytics/heartbeat']);
+
         // The app runs behind Caddy (and Cloudflare), so trust X-Forwarded-* to generate https URLs.
         $middleware->trustProxies(at: '*');
     })

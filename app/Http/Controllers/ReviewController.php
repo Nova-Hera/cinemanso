@@ -23,11 +23,14 @@ class ReviewController extends Controller
     {
         $request->validate(self::RULES + ['movie_id' => 'required|exists:movies,id']);
 
-        return $this->save($request, new Reviews([
+        $response = $this->save($request, new Reviews([
             'movie_id' => $request->movie_id,
             'user_id'  => auth()->id(),
             'status'   => 'published',
         ]));
+        \App\Support\FrontendAnalytics::event('review');
+
+        return $response;
     }
 
     public function edit(Reviews $review)
